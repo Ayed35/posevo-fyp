@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 
 from config import MENDELEY_DIR, OUTPUT_DIR
 from pose_utils import load_landmarks, best_side
-from signal_utils import angle_series, smooth_angles, valid_ratio
+from signal_utils import OnlineAngleFilter, angle_series, smooth_angles, valid_ratio
 
 JOINTS = ("hip", "knee", "ankle")
 
@@ -34,11 +34,16 @@ for quality in ("good", "bad"):
     side = best_side(frames, JOINTS)
     raw, valid = angle_series(frames, side, JOINTS)
     smooth = smooth_angles(valid, fps)
+    flt = OnlineAngleFilter(fps)  # what the live app would see (past frames only)
+    online = np.array([np.nan if v is None else v
+                       for v in (flt.update(None if np.isnan(a) else a) for a in valid)])
     parts.append(pd.DataFrame({
         "quality": quality, "frame": np.arange(len(frames)), "time_s": np.arange(len(frames)) / fps,
         "knee_angle_raw": raw, "knee_angle_valid": valid, "knee_angle_smooth": smooth,
+        "knee_angle_online": online,
     }))
-    for stage, x in (("raw (detected)", raw), ("valid (vis+range)", valid), ("smoothed", smooth)):
+    for stage, x in (("raw (detected)", raw), ("valid (vis+range)", valid),
+                     ("smoothed (offline)", smooth), ("online filter (live)", online)):
         summary.append({
             "quality": quality, "side": side, "fps": round(fps, 1), "stage": stage,
             "frames_with_angle_%": round(valid_ratio(x), 1),
@@ -53,7 +58,8 @@ fig, axes = plt.subplots(2, 1, figsize=(10, 6.5), sharex=True, sharey=True)
 for ax, quality in zip(axes, ("good", "bad")):
     d = df[df.quality == quality]
     ax.plot(d.time_s, d.knee_angle_raw, color="#9e9e9e", linewidth=1, label="raw (all detections)")
-    ax.plot(d.time_s, d.knee_angle_smooth, color="#1f5fa8", linewidth=2, label="cleaned + smoothed")
+    ax.plot(d.time_s, d.knee_angle_smooth, color="#1f5fa8", linewidth=2, label="cleaned, offline smoothing")
+    ax.plot(d.time_s, d.knee_angle_online, color="#e07b00", linewidth=1.4, label="cleaned, live filter (causal)")
     ax.set_title(f"{quality} form", loc="left", fontsize=11)
     ax.set_ylabel("Knee angle (degrees)")
     ax.set_ylim(0, 185)
