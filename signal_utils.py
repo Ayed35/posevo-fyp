@@ -122,3 +122,11 @@ class OnlineAngleFilter:
         med = float(np.median(self.recent))
         self.value = med if self.value is None else self.alpha * med + (1 - self.alpha) * self.value
         return self.value
+
+
+def online_series(x, fps, **kwargs):
+    """Pass a recorded angle series (NaN = missing) frame by frame through OnlineAngleFilter,
+    i.e. what the live app would have shown. Used for calibration (CLAUDE.md decision 6)."""
+    flt = OnlineAngleFilter(fps, **kwargs)
+    out = [flt.update(None if np.isnan(a) else float(a)) for a in np.asarray(x, dtype=float)]
+    return np.array([np.nan if v is None else v for v in out])

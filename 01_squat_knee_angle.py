@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 
 from config import MENDELEY_DIR, OUTPUT_DIR
 from pose_utils import load_landmarks, best_side
-from signal_utils import OnlineAngleFilter, angle_series, smooth_angles, valid_ratio
+from signal_utils import angle_series, online_series, smooth_angles, valid_ratio
 
 JOINTS = ("hip", "knee", "ankle")
 
@@ -34,9 +34,7 @@ for quality in ("good", "bad"):
     side = best_side(frames, JOINTS)
     raw, valid = angle_series(frames, side, JOINTS)
     smooth = smooth_angles(valid, fps)
-    flt = OnlineAngleFilter(fps)  # what the live app would see (past frames only)
-    online = np.array([np.nan if v is None else v
-                       for v in (flt.update(None if np.isnan(a) else a) for a in valid)])
+    online = online_series(valid, fps)  # what the live app would see (past frames only)
     parts.append(pd.DataFrame({
         "quality": quality, "frame": np.arange(len(frames)), "time_s": np.arange(len(frames)) / fps,
         "knee_angle_raw": raw, "knee_angle_valid": valid, "knee_angle_smooth": smooth,
