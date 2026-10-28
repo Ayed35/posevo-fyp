@@ -1,11 +1,14 @@
 """Pose extraction and joint-angle helpers (MediaPipe Tasks PoseLandmarker)."""
 import math
+from pathlib import Path
+
 import cv2
 import mediapipe as mp
+import numpy as np
 from mediapipe.tasks.python import BaseOptions
 from mediapipe.tasks.python import vision
 
-from config import MODEL_PATH
+from config import DATASET_DIR, MODEL_PATH, OUTPUT_DIR
 
 # MediaPipe BlazePose landmark indices
 LM = {
@@ -57,6 +60,32 @@ def extract_video_landmarks(video_path):
                 frames.append(None)
             i += 1
     cap.release()
+    return fps, frames
+
+
+def load_landmarks(video_path):
+    """Same output as extract_video_landmarks, cached in outputs/landmark_cache/ so each video
+    goes through MediaPipe only once. Delete the cache folder if LM or the model changes."""
+    video_path = Path(video_path)
+    try:
+        key = "__".join(video_path.relative_to(DATASET_DIR).with_suffix("").parts)
+    except ValueError:
+        key = video_path.stem
+    cache = OUTPUT_DIR / "landmark_cache" / f"{key}.npz"
+    names = list(LM)
+    if cache.exists():
+        data = np.load(cache)
+        arr, fps = data["landmarks"], float(data["fps"])
+        frames = [None if np.isnan(row[0, 0]) else {n: tuple(row[j]) for j, n in enumerate(names)}
+                  for row in arr]
+        return fps, frames
+    fps, frames = extract_video_landmarks(video_path)
+    arr = np.full((len(frames), len(names), 3), np.nan)
+    for i, f in enumerate(frames):
+        if f:
+            arr[i] = [f[n] for n in names]
+    cache.parent.mkdir(exist_ok=True)
+    np.savez_compressed(cache, landmarks=arr, fps=fps)
     return fps, frames
 
 

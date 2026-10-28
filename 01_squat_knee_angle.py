@@ -1,55 +1,71 @@
-"""Step 1 sanity check: knee angle over time for one correct and one incorrect squat (side view).
+"""Step 1 sanity check: knee angle over time for one correct and one incorrect squat (side view),
+raw signal vs cleaned signal (visibility filter + plausibility check + gap filling + smoothing).
 Run:  python 01_squat_knee_angle.py            (default subject 001)
       python 01_squat_knee_angle.py 007        (another subject)
 Outputs: outputs/squat_knee_<subject>.csv and .png
 """
 import sys
+import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from config import MENDELEY_DIR, OUTPUT_DIR
-from pose_utils import extract_video_landmarks, joint_angle, best_side
+from pose_utils import load_landmarks, best_side
+from signal_utils import angle_series, smooth_angles, valid_ratio
+
+JOINTS = ("hip", "knee", "ankle")
+
+
+def jitter(x):
+    """Mean absolute frame-to-frame change in degrees (lower = less noisy)."""
+    d = np.abs(np.diff(x))
+    return float(np.nanmean(d)) if np.any(~np.isnan(d)) else float("nan")
+
 
 subject = sys.argv[1] if len(sys.argv) > 1 else "001"
-rows, summary = [], []
+parts, summary = [], []
 
 for quality in ("good", "bad"):
     path = MENDELEY_DIR / "squat" / quality / "side" / f"subject_{subject}_squat_{quality}_side.mp4"
     print(f"Processing {path.name} ...")
-    fps, frames = extract_video_landmarks(path)
-    side = best_side(frames)
-    detected = 0
-    for i, f in enumerate(frames):
-        angle = None
-        if f:
-            detected += 1
-            angle = joint_angle(f[f"{side}_hip"][:2], f[f"{side}_knee"][:2], f[f"{side}_ankle"][:2])
-        rows.append({"quality": quality, "frame": i, "time_s": i / fps, "knee_angle": angle})
-    angles = [r["knee_angle"] for r in rows if r["quality"] == quality and r["knee_angle"] is not None]
-    summary.append({
-        "quality": quality, "frames": len(frames), "fps": round(fps, 1),
-        "detection_rate_%": round(100 * detected / max(len(frames), 1), 1), "side": side,
-        "min_knee_angle": round(min(angles), 1) if angles else None,
-        "max_knee_angle": round(max(angles), 1) if angles else None,
-    })
+    fps, frames = load_landmarks(path)
+    side = best_side(frames, JOINTS)
+    raw, valid = angle_series(frames, side, JOINTS)
+    smooth = smooth_angles(valid, fps)
+    parts.append(pd.DataFrame({
+        "quality": quality, "frame": np.arange(len(frames)), "time_s": np.arange(len(frames)) / fps,
+        "knee_angle_raw": raw, "knee_angle_valid": valid, "knee_angle_smooth": smooth,
+    }))
+    for stage, x in (("raw (detected)", raw), ("valid (vis+range)", valid), ("smoothed", smooth)):
+        summary.append({
+            "quality": quality, "side": side, "fps": round(fps, 1), "stage": stage,
+            "frames_with_angle_%": round(valid_ratio(x), 1),
+            "min_angle": round(np.nanmin(x), 1), "max_angle": round(np.nanmax(x), 1),
+            "jitter_deg_per_frame": round(jitter(x), 2),
+        })
 
-df = pd.DataFrame(rows)
+df = pd.concat(parts, ignore_index=True)
 df.to_csv(OUTPUT_DIR / f"squat_knee_{subject}.csv", index=False)
 
-fig, ax = plt.subplots(figsize=(10, 4.5))
-for quality, color in (("good", "#1a9850"), ("bad", "#d73027")):
+fig, axes = plt.subplots(2, 1, figsize=(10, 6.5), sharex=True, sharey=True)
+for ax, quality in zip(axes, ("good", "bad")):
     d = df[df.quality == quality]
-    ax.plot(d.time_s, d.knee_angle, color=color, label=f"{quality} form", linewidth=1.6)
-ax.set_xlabel("Time (s)")
-ax.set_ylabel("Knee angle (degrees)")
-ax.set_title(f"Squat knee angle - subject {subject}, side view (Mendeley dataset)")
-ax.legend()
-ax.grid(alpha=0.3)
+    ax.plot(d.time_s, d.knee_angle_raw, color="#9e9e9e", linewidth=1, label="raw (all detections)")
+    ax.plot(d.time_s, d.knee_angle_smooth, color="#1f5fa8", linewidth=2, label="cleaned + smoothed")
+    ax.set_title(f"{quality} form", loc="left", fontsize=11)
+    ax.set_ylabel("Knee angle (degrees)")
+    ax.set_ylim(0, 185)
+    ax.grid(alpha=0.25)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+axes[0].legend(loc="lower right", frameon=False)
+axes[-1].set_xlabel("Time (s)")
+fig.suptitle(f"Squat knee angle, subject {subject}, side view (Mendeley): raw vs cleaned", fontsize=12)
 fig.tight_layout()
 fig.savefig(OUTPUT_DIR / f"squat_knee_{subject}.png", dpi=150)
 
-print("\nSummary")
+print("\nBefore / after")
 print(pd.DataFrame(summary).to_string(index=False))
 print(f"\nSaved: outputs/squat_knee_{subject}.csv and outputs/squat_knee_{subject}.png")
