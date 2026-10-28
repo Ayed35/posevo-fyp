@@ -7,7 +7,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pose_utils import joint_angle  # noqa: E402
-from signal_utils import (OnlineAngleFilter, fill_short_gaps, smooth_angles,  # noqa: E402
+from signal_utils import (OnlineAngleFilter, body_in_frame, check_angle,  # noqa: E402
+                          fill_short_gaps, measured_only, reference_lengths, smooth_angles,
                           valid_angle, valid_ratio)
 
 KNEE = ("hip", "knee", "ankle")
@@ -48,6 +49,58 @@ def test_valid_angle_impossible_knee_rejected():
     # ankle almost on top of the hip -> about 11 degrees, below the 30 degree knee limit
     f = frame((0, 0), (0, 1), (0.2, 0))
     assert valid_angle(f, "l", KNEE) is None
+
+
+# geometric checks (image y grows downwards; thigh and shin reference length 100 px)
+REF = (100, 100)
+
+
+def test_bone_too_short_rejected():
+    # thigh 50 px instead of 100 (collapsed skeleton)
+    f = frame((100, 150), (100, 200), (100, 300))
+    assert check_angle(f, "l", KNEE, ref_lengths=REF) == (None, "bone_length")
+
+
+def test_bone_within_tolerance_accepted():
+    # thigh 120 px, shin 100 px: within +-30%
+    f = frame((100, 80), (100, 200), (100, 300))
+    assert check_angle(f, "l", KNEE, ref_lengths=REF)[1] == "ok"
+
+
+def test_ankle_above_knee_rejected():
+    f = frame((0, 0), (0, 100), (60, 20))
+    assert check_angle(f, "l", KNEE, lowest="ankle") == (None, "vertical_order")
+
+
+def test_deep_squat_hip_below_knee_accepted():
+    # hip lower than the knee (y 210 > 200) but ankle still lowest: a correct deep squat
+    f = frame((0, 210), (100, 200), (40, 280))
+    assert check_angle(f, "l", KNEE, ref_lengths=REF, lowest="ankle")[1] == "ok"
+
+
+def test_reference_lengths_is_median():
+    frames = [frame((0, 0), (0, 100), (0, 200)), frame((0, 0), (0, 100), (0, 200)),
+              frame((0, 0), (0, 10), (0, 20)), None]
+    assert reference_lengths(frames, "l", KNEE) == pytest.approx((100, 100))
+
+
+# body_in_frame (live pre-exercise check)
+def test_body_inside_frame():
+    assert body_in_frame(frame((50, 50), (50, 100), (50, 150)), width=200, height=200)
+
+
+def test_body_partly_outside_frame():
+    assert not body_in_frame(frame((50, 50), (50, 100), (50, 250)), width=200, height=200)
+
+
+def test_body_low_visibility_fails_check():
+    assert not body_in_frame(frame((50, 50), (50, 100), (50, 150), vis=(0.9, 0.9, 0.2)), 200, 200)
+
+
+# measured_only
+def test_measured_only_drops_interpolated_frames():
+    s = measured_only([150, 120, 140], [150, np.nan, 140])
+    assert np.isnan(s[1]) and s[0] == 150
 
 
 # valid_ratio

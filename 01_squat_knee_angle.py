@@ -1,5 +1,6 @@
 """Step 1 sanity check: knee angle over time for one correct and one incorrect squat (side view),
-raw signal vs cleaned signal (visibility filter + plausibility check + gap filling + smoothing).
+raw signal vs cleaned signal (visibility + geometric + range checks, gap filling, smoothing).
+Mendeley squat videos are used for robustness testing only (CLAUDE.md decision 10).
 Run:  python 01_squat_knee_angle.py            (default subject 001)
       python 01_squat_knee_angle.py 007        (another subject)
 Outputs: outputs/squat_knee_<subject>.csv and .png
@@ -12,10 +13,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from config import MENDELEY_DIR, OUTPUT_DIR
+from exercise_config import EXERCISES
 from pose_utils import load_landmarks, best_side
-from signal_utils import angle_series, online_series, smooth_angles, valid_ratio
+from signal_utils import angle_series, measured_only, online_series, smooth_angles, valid_ratio
 
-JOINTS = ("hip", "knee", "ankle")
+CFG = EXERCISES["squat"]
 
 
 def jitter(x):
@@ -31,21 +33,24 @@ for quality in ("good", "bad"):
     path = MENDELEY_DIR / "squat" / quality / "side" / f"subject_{subject}_squat_{quality}_side.mp4"
     print(f"Processing {path.name} ...")
     fps, frames = load_landmarks(path)
-    side = best_side(frames, JOINTS)
-    raw, valid = angle_series(frames, side, JOINTS)
+    side = best_side(frames, CFG["joints"])
+    raw, valid, reasons = angle_series(frames, side, CFG["joints"], CFG["lowest"], CFG["bone_tol"])
     smooth = smooth_angles(valid, fps)
     online = online_series(valid, fps)  # what the live app would see (past frames only)
     parts.append(pd.DataFrame({
         "quality": quality, "frame": np.arange(len(frames)), "time_s": np.arange(len(frames)) / fps,
         "knee_angle_raw": raw, "knee_angle_valid": valid, "knee_angle_smooth": smooth,
-        "knee_angle_online": online,
+        "knee_angle_online": online, "interpolated": np.isnan(valid) & ~np.isnan(smooth),
+        "reason": reasons,
     }))
-    for stage, x in (("raw (detected)", raw), ("valid (vis+range)", valid),
-                     ("smoothed (offline)", smooth), ("online filter (live)", online)):
+    # min/max of the filtered signals are taken on measured frames only (decision 7)
+    for stage, x, x_minmax in (("raw (detected)", raw, raw), ("valid (all checks)", valid, valid),
+                               ("smoothed (offline)", smooth, measured_only(smooth, valid)),
+                               ("online filter (live)", online, measured_only(online, valid))):
         summary.append({
             "quality": quality, "side": side, "fps": round(fps, 1), "stage": stage,
             "frames_with_angle_%": round(valid_ratio(x), 1),
-            "min_angle": round(np.nanmin(x), 1), "max_angle": round(np.nanmax(x), 1),
+            "min_angle": round(np.nanmin(x_minmax), 1), "max_angle": round(np.nanmax(x_minmax), 1),
             "jitter_deg_per_frame": round(jitter(x), 2),
         })
 
@@ -70,6 +75,8 @@ fig.suptitle(f"Squat knee angle, subject {subject}, side view (Mendeley): raw vs
 fig.tight_layout()
 fig.savefig(OUTPUT_DIR / f"squat_knee_{subject}.png", dpi=150)
 
-print("\nBefore / after")
+print("\nBefore / after (min/max of filtered signals on measured frames only)")
 print(pd.DataFrame(summary).to_string(index=False))
+print("\nRejection reasons (% of frames)")
+print((100 * pd.crosstab(df.quality, df.reason, normalize="index")).round(1).to_string())
 print(f"\nSaved: outputs/squat_knee_{subject}.csv and outputs/squat_knee_{subject}.png")
