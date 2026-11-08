@@ -18,6 +18,11 @@ def test_every_push_up_error_has_a_message():
     assert set(errors) == set(CORRECTIONS["push_up"])
 
 
+def test_every_lunge_criterion_has_a_message():
+    criteria = json.loads((ROOT / "outputs" / "lunge_thresholds.json").read_text())["criteria"]
+    assert set(criteria) == set(CORRECTIONS["lunge"])
+
+
 def test_messages_are_short_ascii_english():
     for exercise, items in CORRECTIONS.items():
         for criterion, (text, severity) in items.items():

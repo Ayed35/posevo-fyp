@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 from config import MENDELEY_DIR, OUTPUT_DIR, PROJECT_DIR
 from exercise_config import EXERCISES
 from pose_utils import load_landmarks
-from rep_counter import count_reps, counter_signal
+from rep_counter import count_reps, counter_signal, pose_gate
 
 SWEEP = {"squat": [(down, up) for down in (120, 130, 140) for up in (150, 160)],
          "push_up": [(down, up) for down in (0.75, 0.80, 0.85) for up in (0.90, 0.95)]}
@@ -29,15 +29,16 @@ for t in truth.itertuples():
     cfg = EXERCISES[t.exercise]
     fps, frames = load_landmarks(MENDELEY_DIR / t.exercise / t.quality / "side" / t.file)
     angles = counter_signal(frames, fps, cfg)
-    signals[t.file] = (fps, angles)
-    c = count_reps(angles, fps, cfg["rep_down"], cfg["rep_up"])
+    gate = pose_gate(frames, cfg)  # push-up: knees straight (plank), decision 19
+    signals[t.file] = (fps, angles, gate)
+    c = count_reps(angles, fps, cfg["rep_down"], cfg["rep_up"], gate=gate)
     rows.append({"exercise": t.exercise, "quality": t.quality, "file": t.file,
                  "manual": t.manual_count, "counted": c.count,
                  "error": c.count - t.manual_count if not np.isnan(t.manual_count) else np.nan,
                  "signal_available_%": round(100 * np.mean([a is not None for a in angles]), 1)})
     for down, up in SWEEP[t.exercise]:
         sweep.append({"exercise": t.exercise, "file": t.file, "down": down, "up": up,
-                      "manual": t.manual_count, "counted": count_reps(angles, fps, down, up).count})
+                      "manual": t.manual_count, "counted": count_reps(angles, fps, down, up, gate=gate).count})
 
 res = pd.DataFrame(rows)
 res.to_csv(OUTPUT_DIR / "rep_count_results.csv", index=False)
@@ -65,13 +66,13 @@ INK, MUTED, LINE, MARK = "#2b2b2b", "#6b6b6b", "#2a78d6", "#eb6834"
 fig, axes = plt.subplots(len(truth) // 2, 2, figsize=(14, 2.1 * len(truth) // 2), sharey=False)
 for ax, t, r in zip(axes.T.flat, truth.itertuples(), rows):
     cfg = EXERCISES[t.exercise]
-    fps, angles = signals[t.file]
+    fps, angles, gate = signals[t.file]
     y = np.array([np.nan if a is None else a for a in angles])
     time = np.arange(len(y)) / fps
     ax.plot(time, y, color=LINE, linewidth=1.4)
     for thr in (cfg["rep_down"], cfg["rep_up"]):
         ax.axhline(thr, color=MUTED, linestyle="--", linewidth=0.8)
-    c = count_reps(angles, fps, cfg["rep_down"], cfg["rep_up"])
+    c = count_reps(angles, fps, cfg["rep_down"], cfg["rep_up"], gate=gate)
     ax.scatter([rep.bottom / fps for rep in c.reps], [rep.min_angle for rep in c.reps], s=22, color=MARK,
                zorder=3, edgecolors="white", linewidths=0.8)
     manual = "?" if np.isnan(t.manual_count) else int(t.manual_count)

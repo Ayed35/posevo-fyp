@@ -8,24 +8,27 @@ import numpy as np
 from exercise_config import EXERCISES
 from features import hip_bend, shoulder_height, straight_arm_length
 from pose_utils import best_side, load_landmarks
-from rep_counter import count_reps, counter_signal
+from rep_counter import count_reps, counter_signal, pose_gate
 from signal_utils import check_angle, online_series, reference_lengths, smooth_angles
 
 CFG = EXERCISES["push_up"]
 BODY = ("shoulder", "hip", "ankle")
 PRE_S = 0.5          # rep window starts this long before the signal goes below rep_down
 TOP_S = 0.2          # elbow at a top = max elbow angle within +-TOP_S of the top
+LOCKOUT_STREAK = 2   # "Straighten your arms" only after this many flagged tops in a row (decision 20)
 MIN_MEASURED = 0.5   # body-line values need >= 50% measured frames in the rep
 
 
-def frame_values(frames, side, body_ref, arm_ref, elbow_ref):
-    """Raw per-frame arrays (NaN = not measured): hip_bend, shoulder_height, elbow angle."""
+def frame_values(frames, side, body_ref, arm_ref, elbow_ref, gate):
+    """Raw per-frame arrays (NaN = not measured): hip_bend, shoulder_height, elbow angle.
+    hip_bend only on plank frames (gate not False): dropping to the knees is not a pike (005 good)."""
     n = len(frames)
     bend, depth, elbow = np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)
     for i, f in enumerate(frames):
         if f is None:
             continue
-        if check_angle(f, side, BODY, body_ref, None, bone_tol=CFG["bone_tol"])[0] is not None:
+        if gate[i] is not False and \
+                check_angle(f, side, BODY, body_ref, None, bone_tol=CFG["bone_tol"])[0] is not None:
             b = hip_bend(f, side)
             bend[i] = np.nan if b is None else b
         h = shoulder_height(f, side, arm_ref)
@@ -54,9 +57,12 @@ def analyse_video(path, version="online"):
     frames only), reps [per-rep dict], incomplete [per incomplete top dict]."""
     fps, frames = load_landmarks(path)
     side = best_side(frames, CFG["joints"])
+    gate = pose_gate(frames, CFG)
     bend, depth, elbow = frame_values(frames, side, reference_lengths(frames, side, BODY),
-                                      straight_arm_length(frames, side), reference_lengths(frames, side, CFG["joints"]))
-    counter = count_reps(counter_signal(frames, fps, CFG), fps, CFG["rep_down"], CFG["rep_up"], CFG["rep_amplitude"])
+                                      straight_arm_length(frames, side), reference_lengths(frames, side, CFG["joints"]),
+                                      gate)
+    counter = count_reps(counter_signal(frames, fps, CFG), fps, CFG["rep_down"], CFG["rep_up"],
+                         CFG["rep_amplitude"], gate)
     if version == "online":
         filt = lambda x: online_series(x, fps)  # noqa: E731
     else:
@@ -86,3 +92,14 @@ def analyse_video(path, version="online"):
                            "elbow_top": etop, "elbow_top_frame": etop_f})
     return {"fps": fps, "frames": frames, "side": side, "counter": counter, "series": series,
             "reps": reps, "incomplete": incomplete}
+
+
+def lockout_alerts(flags, streak=LOCKOUT_STREAK):
+    """flags: per top, in time order, True if the arms were not straight at that top. Returns per
+    top whether the app says "Straighten your arms": only when this top AND the previous
+    streak-1 tops were all flagged (one bent-arm top alone is not enough; decision 20)."""
+    alerts, run = [], 0
+    for flag in flags:
+        run = run + 1 if flag else 0
+        alerts.append(run >= streak)
+    return alerts

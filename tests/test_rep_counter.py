@@ -91,3 +91,25 @@ def test_real_video_021_bad_arms_never_straight():
     fps, frames = load_landmarks(MENDELEY_DIR / "push_up" / "bad" / "side" / "subject_021_push_up_bad_side.mp4")
     c = count_reps(counter_signal(frames, fps, cfg), fps, cfg["rep_down"], cfg["rep_up"], cfg["rep_amplitude"])
     assert c.count == 0 and len(c.incomplete) >= 10
+
+
+# pose gate (decision 19): a "rep" done mostly out of plank (on the knees) is not counted
+def test_rep_on_the_knees_is_rejected():
+    c = RepCounter(0.80, 0.90, 10)
+    for v, ok in [(1.0, True)] * 3 + [(0.5, False)] * 6 + [(1.0, False)] * 2:
+        c.update(v, ok)
+    assert c.count == 0 and len(c.rejected) == 1
+
+
+def test_rep_in_plank_is_counted_and_unknown_pose_does_not_block():
+    c = RepCounter(0.80, 0.90, 10)
+    for v, ok in [(1.0, True)] * 3 + [(0.5, True)] * 3 + [(0.5, None)] * 3 + [(1.0, True)] * 2:
+        c.update(v, ok)
+    assert c.count == 1 and not c.rejected
+
+
+# lockout alert only after 2 flagged tops in a row (decision 20)
+def test_lockout_alert_needs_two_flagged_tops_in_a_row():
+    from push_up import lockout_alerts
+    assert lockout_alerts([True, False, True, False]) == [False, False, False, False]
+    assert lockout_alerts([True, True, True, False, True]) == [False, True, True, False, False]

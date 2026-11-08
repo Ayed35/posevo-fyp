@@ -18,6 +18,11 @@ CORRECTIONS = {
         # also said when the arms move but never straighten, so no rep is counted (decision 17)
         "incomplete_lockout": ("Straighten your arms", "advice"),
     },
+    "lunge": {  # failed ALEX reps go TOO DEEP (REPORT_NOTES 2026-11-08); wording by Ayed (decision 21)
+        "back_knee_low": ("Back knee off the floor", "warning"),
+        "front_knee_90": ("Don't sink too low", "advice"),
+        "straight_back": ("Chest up", "advice"),  # mild cue, conservative threshold
+    },
 }
 
 GOOD_REP = "Good rep"
@@ -33,6 +38,7 @@ SETUP = {
 CAMERA_PLACEMENT = {
     "squat": "Place the camera at hip height, to your side, about 3 m away",
     "push_up": "Place the camera at floor level, to your side, about 2 m away",
+    "lunge": "Place the camera at hip height, to your side, about 3 m away",
 }
 
 

@@ -16,7 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from alex_utils import load_reps, rep_landmarks
-from calibration import best_threshold, replay
+from calibration import best_threshold, evaluate_threshold, replay
 from config import OUTPUT_DIR
 from features import knee_height, lunge_legs, trunk_lean
 from signal_utils import check_angle, reference_lengths
@@ -34,6 +34,8 @@ CRITERIA = {
                       "min back-knee height above floor / shin"),
     "straight_back": ("Straight back (0.5 point) L", "trunk_max", "max trunk lean from vertical (deg), proxy"),
 }
+# mild cue with a conservative threshold: upper end of the 95% CI (Ayed, decision 21; as the squat)
+USE_CI_EDGE = {"straight_back"}
 FEATURES = ["front_knee_min", "back_knee_min", "back_knee_angle_min", "trunk_max"]
 
 
@@ -116,14 +118,18 @@ for c, (_, feat, meaning) in CRITERIA.items():
     on = best_threshold(used[f"{feat}_online"], used[c] == 0)
     off = best_threshold(used[f"{feat}_offline"], used[c] == 0)
     lo, hi = bootstrap_ci(used, f"{feat}_online", c, rng)
-    rows.append({"criterion": c, "feature": feat, "meaning": meaning, **on, "threshold_offline": off["threshold"],
-                 "ci_low": lo, "ci_high": hi, "separation": max(on["auc"], 1 - on["auc"])})
+    rec = {"criterion": c, "feature": feat, "meaning": meaning, **on, "best_threshold": on["threshold"],
+           "threshold_offline": off["threshold"], "ci_low": lo, "ci_high": hi, "separation": max(on["auc"], 1 - on["auc"])}
+    if c in USE_CI_EDGE:
+        rec["threshold"] = hi if on["fail_if"] == "above" else lo
+        rec.update(evaluate_threshold(used[f"{feat}_online"], used[c] == 0, rec["threshold"], on["fail_if"]))
+    rows.append(rec)
 thr = pd.DataFrame(rows).set_index("criterion")
 thr.reset_index().to_csv(OUTPUT_DIR / "lunge_thresholds.csv", index=False)
 print("\nThresholds (online; offline in brackets)")
 for c, o in thr.iterrows():
     print(f"  {c:15s} {o.feature:15s} fail if {o.fail_if} {o.threshold:7.2f} [{o.threshold_offline:7.2f}] "
-          f"CI [{o.ci_low:.2f}, {o.ci_high:.2f}] sep {o.separation:.2f} sens {o.sensitivity:.2f} "
+          f"(best {o.best_threshold:.2f}) CI [{o.ci_low:.2f}, {o.ci_high:.2f}] sep {o.separation:.2f} sens {o.sensitivity:.2f} "
           f"spec {o.specificity:.2f} bal {o.balanced_accuracy:.2f} fail/pass {o.n_fail}/{o.n_pass}")
 
 auc_matrix = pd.DataFrame({c: {f: best_threshold(used[f"{f}_online"], used[c] == 0)["auc"] for f in FEATURES}
@@ -164,7 +170,7 @@ for ax, (c, o) in zip(axes, thr.iterrows()):
     ax.grid(axis="y", alpha=0.25)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
-fig.suptitle("Lunge calibration, ALEX-GYM-1 train reps, live filter (bar = median, dashed = threshold, "
+fig.suptitle("Lunge calibration (straight back: conservative threshold = CI upper end), ALEX-GYM-1 train reps, live filter (bar = median, dashed = threshold, "
              "band = 95% bootstrap interval over videos)", fontsize=10.5, x=0.01, ha="left")
 fig.tight_layout()
 fig.savefig(OUTPUT_DIR / "lunge_calibration.png", dpi=150)

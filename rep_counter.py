@@ -18,6 +18,11 @@ least `amplitude`) watches for a real descent (below down_thr) followed by a ris
 down BEFORE reaching up_thr. That is a repetition without the top (push-up: arms never straightened,
 squat: never stood up). It is not counted, but update() returns "incomplete_top" so the app can
 say e.g. "Straighten your arms" instead of looking broken (decision 17; push-up 021 bad).
+
+Pose gate (optional, push-up): update(value, pose_ok) where pose_ok is True / False / None
+(unknown) per frame, e.g. "knees straight = plank". A rep, or an incomplete top, whose frames are
+mostly pose_ok == False is not counted / not reported but stored in `rejected` (push-up 005 good:
+dropping to the knees at the end of the set was counted as a rep; decision 19).
 """
 from dataclasses import dataclass, field
 
@@ -41,6 +46,7 @@ class RepCounter:
     count: int = 0
     reps: list = field(default_factory=list)
     incomplete: list = field(default_factory=list)  # frames of the tops that stayed below up_thr
+    rejected: list = field(default_factory=list)    # reps rejected by the pose gate
     _frame: int = -1
     _start: int = 0
     _bottom: int = 0
@@ -49,6 +55,8 @@ class RepCounter:
     _ext: float = None       # running extreme since the last turning point
     _ext_frame: int = 0
     _went_down: bool = False  # a real descent (below down_thr) since the last top
+    _rep_pose: list = field(default_factory=lambda: [0, 0])  # [bad, good] pose frames since the rep started
+    _seg_pose: list = field(default_factory=lambda: [0, 0])  # [bad, good] since the last top
 
     def _turning_point(self, value):
         """Track turns of the signal; returns 'incomplete_top' at a top that stayed below up_thr."""
@@ -65,9 +73,14 @@ class RepCounter:
                 self._rising, self._ext, self._ext_frame = False, value, self._frame
                 if self._went_down and top < self.up_thr:
                     self._went_down = False
+                    rejected = self._seg_pose[0] > self._seg_pose[1]
+                    self._seg_pose = [0, 0]
+                    if rejected:
+                        return None
                     self.incomplete.append(top_frame)
                     return "incomplete_top"
                 self._went_down = False
+                self._seg_pose = [0, 0]
         else:
             if value < self._ext:
                 self._ext, self._ext_frame = value, self._frame
@@ -75,10 +88,14 @@ class RepCounter:
                 self._rising, self._ext, self._ext_frame = True, value, self._frame
         return None
 
-    def update(self, angle):
-        """Feed one frame's filtered angle (or None). Returns "rep" when a rep was completed,
-        "incomplete_top" when a repetition turned back down without reaching the top, else None."""
+    def update(self, angle, pose_ok=None):
+        """Feed one frame's filtered angle (or None) and optionally whether the body is in the right
+        pose. Returns "rep" when a rep was completed, "incomplete_top" when a repetition turned back
+        down without reaching the top, else None."""
         self._frame += 1
+        if pose_ok is not None:
+            for tally in (self._rep_pose, self._seg_pose):
+                tally[0 if pose_ok is False else 1] += 1
         if angle is None:
             return None
         if self.amplitude > 0 and self._turning_point(angle) == "incomplete_top":
@@ -90,12 +107,15 @@ class RepCounter:
             if angle < self.down_thr:
                 self.state = "down"
                 self._start, self._bottom, self._min = self._frame, self._frame, angle
+                self._rep_pose = [int(pose_ok is False), int(pose_ok is True)]
         elif self.state == "down":
             if angle < self._min:
                 self._bottom, self._min = self._frame, angle
             if angle > self.up_thr:
                 self.state = "up"
-                if (self._frame - self._start) / self.fps >= self.min_rep_s:
+                if self._rep_pose[0] > self._rep_pose[1]:  # mostly not in the right pose
+                    self.rejected.append(Rep(self._start, self._bottom, self._frame, self._min))
+                elif (self._frame - self._start) / self.fps >= self.min_rep_s:
                     self.count += 1
                     self.reps.append(Rep(self._start, self._bottom, self._frame, self._min))
                     return "rep"
@@ -120,9 +140,25 @@ def counter_signal(frames, fps, cfg):
             for f in frames]
 
 
-def count_reps(signal, fps, down, up, amplitude=0.0):
-    """Run a RepCounter over a whole recorded signal; returns the counter (count, reps, incomplete)."""
+def pose_gate(frames, cfg):
+    """Per-frame pose_ok for the counter: push-up = knees straight (plank), knee angle above
+    cfg['plank_knee_min']; None where the knee is not measured or the exercise has no gate."""
+    if "plank_knee_min" not in cfg:
+        return [None] * len(frames)
+    from pose_utils import best_side
+    from signal_utils import check_angle
+    side = best_side(frames, ("hip", "knee", "ankle"))
+    out = []
+    for f in frames:
+        knee = check_angle(f, side, ("hip", "knee", "ankle"), None, None)[0]
+        out.append(None if knee is None else knee > cfg["plank_knee_min"])
+    return out
+
+
+def count_reps(signal, fps, down, up, amplitude=0.0, gate=None):
+    """Run a RepCounter over a whole recorded signal (gate: per-frame pose_ok or None);
+    returns the counter (count, reps, incomplete, rejected)."""
     c = RepCounter(down, up, fps, amplitude=amplitude)
-    for value in signal:
-        c.update(value)
+    for i, value in enumerate(signal):
+        c.update(value, None if gate is None else gate[i])
     return c
