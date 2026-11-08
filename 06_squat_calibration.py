@@ -17,7 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from alex_utils import load_reps, rep_landmarks
-from calibration import best_threshold, replay
+from calibration import best_threshold, evaluate_threshold, replay
 from config import OUTPUT_DIR
 from exercise_config import EXERCISES
 from features import facing, heel_lift, hip_back, hip_depth, trunk_lean
@@ -33,14 +33,16 @@ KNEE = ("hip", "knee", "ankle")
 HIP = ("shoulder", "hip", "knee")
 CFG = EXERCISES["squat"]
 
-# criterion -> (xlsx column, a-priori feature, what the feature measures). The feature is chosen
-# from the biomechanics of the criterion BEFORE looking at the data; the AUC matrix shows the rest.
+# criterion -> (xlsx column, feature, what the feature measures). Features were first chosen from
+# the biomechanics of each criterion; after the first run Ayed chose (CLAUDE.md decision 14):
+# knee_min for hips_below_knees (separation 0.96 vs 0.87 for depth_max), heel_range kept for
+# feet_flat, and "lower back neutral" kept as the mild cue "forward_trunk_lean".
 CRITERIA = {
-    "hips_below_knees": ("Hips are lower than knees level (1 point) L", "depth_max",
-                         "max (hip y - knee y) / thigh"),
+    "hips_below_knees": ("Hips are lower than knees level (1 point) L", "knee_min",
+                         "min knee angle (deg)"),
     "hips_backwards": ("Hips backwards (1) L", "back_at_bottom",
                        "hip behind ankle / thigh, at the deepest frame"),
-    "lower_back_neutral": ("Lower back neural (1) L", "trunk_max",
+    "forward_trunk_lean": ("Lower back neural (1) L", "trunk_max",
                            "max trunk lean from vertical (deg), proxy: no spine landmarks"),
     "feet_flat": ("Whole Feet Flat On the Floor (1) L", "heel_range",
                   "heel lift range within the rep (deg)"),
@@ -49,7 +51,10 @@ CRITERIA = {
 }
 N_BOOT = 1000  # bootstrap resamples of videos for the threshold confidence interval
 # strongest other feature per criterion in the AUC matrix (train), reported as an alternative
-ALTERNATIVES = {"hips_below_knees": "knee_min", "feet_flat": "back_at_bottom"}
+ALTERNATIVES = {"hips_below_knees": "depth_max", "feet_flat": "back_at_bottom"}
+# criteria whose live threshold is moved to the upper end of the 95% CI to reduce false alerts
+# (weak proxy, decision 14)
+USE_CI_EDGE = {"forward_trunk_lean"}
 FEATURES = ["knee_min", "hip_min", "depth_max", "back_at_bottom", "trunk_max", "heel_range", "sync_max"]
 
 
@@ -172,11 +177,18 @@ boot_rng = np.random.default_rng(42)
 for c, (_, feat, _) in CRITERIA.items():
     online.loc[c, ["ci_low", "ci_high"]] = bootstrap_ci(used, f"{feat}_online", c, boot_rng)
 online["separation"] = np.maximum(online["auc"], 1 - online["auc"])
-print("\nThresholds (online = live filter; offline in brackets)")
+online["best_threshold"] = online["threshold"]
+for c in USE_CI_EDGE:
+    o = online.loc[c]
+    edge = o.ci_high if o.fail_if == "above" else o.ci_low
+    online.loc[c, "threshold"] = edge
+    for k, v in evaluate_threshold(used[f"{o.feature}_online"], used[c] == 0, edge, o.fail_if).items():
+        online.loc[c, k] = v
+print("\nThresholds (online = live filter; offline best threshold in brackets)")
 for c in CRITERIA:
     o, f = online.loc[c], offline.loc[c]
     print(f"  {c:20s} {o.feature:15s} fail if {o.fail_if} {o.threshold:7.2f} [{f.threshold:7.2f}]  "
-          f"CI [{o.ci_low:.2f}, {o.ci_high:.2f}]  sep {o.separation:.2f}  sens {o.sensitivity:.2f} "
+          f"(best {o.best_threshold:.2f}) CI [{o.ci_low:.2f}, {o.ci_high:.2f}]  sep {o.separation:.2f}  sens {o.sensitivity:.2f} "
           f"spec {o.specificity:.2f}  bal {o.balanced_accuracy:.2f}  fail/pass {o.n_fail}/{o.n_pass}")
 online.reset_index().to_csv(OUTPUT_DIR / "squat_thresholds_final.csv", index=False)
 

@@ -1,0 +1,20 @@
+"""Every calibrated criterion must have an English correction message (decision 15).  Run:  pytest -v"""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from feedback_messages import CORRECTIONS, correction  # noqa: E402
+
+
+def test_every_squat_criterion_has_a_message():
+    criteria = json.loads((ROOT / "outputs" / "squat_thresholds.json").read_text())["criteria"]
+    assert set(criteria) == set(CORRECTIONS["squat"])
+
+
+def test_messages_are_short_ascii_english():
+    for exercise, items in CORRECTIONS.items():
+        for criterion, (text, severity) in items.items():
+            assert text.isascii() and len(text.split()) <= 6 and severity in ("advice", "warning")
+            assert correction(exercise, criterion) == text

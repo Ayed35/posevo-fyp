@@ -2,7 +2,7 @@
 Calibration uses train only; test is not touched until Sprint 5 (evaluation).
 - Mendeley (push-up, shoulder, squat): by subject number, one split shared by the three exercises.
 - ALEX-GYM-1 (squat, lunges): by person. The dataset has no subject column, so persons were
-  identified by visual inspection of the lateral frames (ALEX_PERSONS below). Look-alikes that
+  identified by visual inspection of the lateral frames (alex_persons.csv). Look-alikes that
   could not be told apart were merged into one group: a coarser group can only reduce leakage.
   Stratified group split: some criteria fail in few reps of few persons (squat "lower back
   neutral": 20/295), so a plain random split can leave almost none in train. ALEX_TRIES seeded
@@ -26,18 +26,16 @@ TEST_FRACTION = 0.30
 ALEX_TRIES = 2000
 ALEX_SHEETS = ("squat.xlsx", "lunges.xlsx")
 
-# ALEX lateral video numbers ("Num Video Lateral") of the same person. Squat and lunges share the
-# numbering (same person at the same number in both sheets). Checked on 2026-11-08 from contact
-# sheets of the first frame of every lateral video; the same clothing is NOT assumed to be the same
-# person (one camo shirt is worn by three different men: 96-100, 102-106, 114-118).
-ALEX_PERSONS = [
-    [2], [4], [6], [8], [10], [12], [14, 16], [18, 20], [22],
-    [24, 26, 74],          # gradient shirt + shorts; face hidden in 26, merged to be safe
-    [28, 30], [32], [34], [36], [38], [40], [42], [44], [46], [48],
-    [50, 78],              # curly-haired boy, very likely the same person
-    [52, 54, 56], [58], [60], [62], [64], [66], [68], [70], [72], [76], [80], [82], [84], [86], [88],
-    [90, 92, 94], [96, 98, 100], [102, 104, 106], [108, 110, 112], [114, 116, 118], [120, 122, 124],
-]
+
+
+def alex_persons():
+    """Person groups of ALEX lateral video numbers, from alex_persons.csv (CLAUDE.md decision 16).
+    Squat and lunges share the video numbering (same person at the same number in both sheets).
+    Made on 2026-11-08 from contact sheets of the first frame of every lateral video; the same
+    clothing is NOT taken as the same person (one camo shirt is worn by three different men:
+    96-100, 102-106, 114-118). Uncertain look-alikes share one person_id (see the note column)."""
+    table = pd.read_csv(PROJECT_DIR / "alex_persons.csv")
+    return [sorted(g["lateral_video"].astype(int)) for _, g in table.groupby("person_id")]
 
 
 def split_groups(groups, rng, test_fraction=TEST_FRACTION):
@@ -63,7 +61,8 @@ def alex_criteria(sheet):
 def alex_split(rng):
     sheets = [pd.read_excel(DATASET_DIR / f) for f in ALEX_SHEETS]
     lateral = {int(v) for x in sheets for v in x["Num Video Lateral"]}
-    grouped = {v for g in ALEX_PERSONS for v in g}
+    persons = alex_persons()
+    grouped = {v for g in persons for v in g}
     assert lateral <= grouped, f"videos without a person group: {sorted(lateral - grouped)}"
 
     def worst_deviation(test_videos):
@@ -79,7 +78,7 @@ def alex_split(rng):
 
     best = None
     for _ in range(ALEX_TRIES):
-        train, test = split_groups([tuple(g) for g in ALEX_PERSONS], rng)
+        train, test = split_groups([tuple(g) for g in persons], rng)
         dev = worst_deviation({v for g in test for v in g})
         if best is None or dev < best[0]:
             best = (dev, train, test)

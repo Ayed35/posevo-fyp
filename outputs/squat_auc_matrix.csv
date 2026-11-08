@@ -1,4 +1,4 @@
-,hips_below_knees,hips_backwards,lower_back_neutral,feet_flat,hips_knees_together
+,hips_below_knees,hips_backwards,forward_trunk_lean,feet_flat,hips_knees_together
 knee_min,0.96,0.29,0.34,0.36,0.68
 hip_min,0.77,0.66,0.42,0.65,0.53
 depth_max,0.13,0.46,0.6,0.38,0.32

@@ -70,3 +70,14 @@ def best_threshold(x, failed):
     bal, thr, sens, spec = best
     return {**res, "threshold": float(thr), "fail_if": "above" if above else "below",
             "sensitivity": float(sens), "specificity": float(spec), "balanced_accuracy": float(bal)}
+
+
+def evaluate_threshold(x, failed, threshold, fail_if):
+    """Sensitivity, specificity and balanced accuracy of a GIVEN threshold (e.g. one moved on purpose
+    to reduce false alerts)."""
+    x, failed = np.asarray(x, float), np.asarray(failed, bool)
+    keep = ~np.isnan(x)
+    x, failed = x[keep], failed[keep]
+    flagged = x > threshold if fail_if == "above" else x < threshold
+    sens, spec = flagged[failed].mean(), (~flagged[~failed]).mean()
+    return {"sensitivity": float(sens), "specificity": float(spec), "balanced_accuracy": float((sens + spec) / 2)}
