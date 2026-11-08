@@ -1,0 +1,5 @@
+,front_knee_90,back_knee_low,straight_back
+front_knee_min,0.29,0.47,0.6
+back_knee_min,0.47,0.33,0.66
+back_knee_angle_min,0.58,0.42,0.39
+trunk_max,0.7,0.39,0.6

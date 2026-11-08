@@ -1,0 +1,74 @@
+{
+ "source": "ALEX-GYM-1 lunges lateral, train persons (splits.json)",
+ "filter": "OnlineAngleFilter",
+ "frame_step_s": 0.15,
+ "n_reps": 78,
+ "criteria": {
+  "front_knee_90": {
+   "feature": "front_knee_min",
+   "meaning": "min front knee angle (deg)",
+   "auc": 0.2857142857142857,
+   "n_fail": 14,
+   "n_pass": 64,
+   "threshold": 76.56344583162306,
+   "fail_if": "below",
+   "sensitivity": 0.6428571428571429,
+   "specificity": 0.828125,
+   "balanced_accuracy": 0.7354910714285714,
+   "threshold_offline": 77.55677194857407,
+   "ci_low": 71.12169133250143,
+   "ci_high": 85.18646246488012,
+   "separation": 0.7142857142857143
+  },
+  "back_knee_low": {
+   "feature": "back_knee_min",
+   "meaning": "min back-knee height above floor / shin",
+   "auc": 0.3265993265993266,
+   "n_fail": 45,
+   "n_pass": 33,
+   "threshold": 0.43456485138749845,
+   "fail_if": "below",
+   "sensitivity": 0.7777777777777778,
+   "specificity": 0.5757575757575758,
+   "balanced_accuracy": 0.6767676767676768,
+   "threshold_offline": 0.3689751970216587,
+   "ci_low": 0.3605940292726626,
+   "ci_high": 0.4438931996070406,
+   "separation": 0.6734006734006734
+  },
+  "straight_back": {
+   "feature": "trunk_max",
+   "meaning": "max trunk lean from vertical (deg), proxy",
+   "auc": 0.6023715415019762,
+   "n_fail": 23,
+   "n_pass": 55,
+   "threshold": 12.147978652610302,
+   "fail_if": "above",
+   "sensitivity": 0.4782608695652174,
+   "specificity": 0.8181818181818182,
+   "balanced_accuracy": 0.6482213438735178,
+   "threshold_offline": 10.587755969567802,
+   "ci_low": 6.94697128440194,
+   "ci_high": 23.94114512856043,
+   "separation": 0.6023715415019762
+  }
+ },
+ "online_minus_offline": {
+  "front_knee_min": {
+   "mean": 1.27,
+   "std": 4.39
+  },
+  "back_knee_min": {
+   "mean": 0.02,
+   "std": 0.04
+  },
+  "back_knee_angle_min": {
+   "mean": 1.99,
+   "std": 2.84
+  },
+  "trunk_max": {
+   "mean": -0.01,
+   "std": 0.83
+  }
+ }
+}

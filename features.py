@@ -82,3 +82,18 @@ def hip_bend(frame, side):
     line_y = sy + (ay - sy) * (hx - sx) / (ax - sx)
     bend = 180 - joint_angle((sx, sy), (hx, hy), (ax, ay))
     return bend if hy <= line_y else -bend  # image y grows downwards: smaller y = higher
+
+
+def lunge_legs(frame):
+    """Lunge: ('front', 'back') side letters for one frame. The back knee is the LOWER knee in the
+    image (larger y): it goes down towards the floor. Chosen per frame by position, not by the
+    MediaPipe left/right label (labels swap, and the facing direction from the feet fails when the
+    back foot is on its toes; checked visually on ALEX frames, REPORT_NOTES 2026-11-08)."""
+    return ("r", "l") if frame["l_knee"][1] > frame["r_knee"][1] else ("l", "r")
+
+
+def knee_height(frame, side, shin_ref):
+    """Lunge: height of this leg's knee above the floor / shin length. The floor is the lowest
+    ankle/heel/toe point in the image (largest y). 0 = knee on the floor."""
+    floor = max(frame[f"{s}_{j}"][1] for s in ("l", "r") for j in ("ankle", "heel", "foot_index"))
+    return (floor - frame[f"{side}_knee"][1]) / shin_ref

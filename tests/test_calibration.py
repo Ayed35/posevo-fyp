@@ -7,7 +7,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from calibration import auc, best_threshold, replay, upsample  # noqa: E402
-from features import heel_lift, hip_back, hip_bend, hip_depth, shoulder_height, trunk_lean  # noqa: E402
+from features import (heel_lift, hip_back, hip_bend, hip_depth, knee_height, lunge_legs,  # noqa: E402
+                      shoulder_height, trunk_lean)
 
 
 def test_upsample_interpolates_between_samples():
@@ -84,3 +85,14 @@ def test_hip_bend_straight_pike_sag():
     assert hip_bend(straight, "l") == pytest.approx(0, abs=1e-9)
     assert hip_bend(pike, "l") > 0 and hip_bend(sag, "l") < 0
     assert hip_bend(pike, "l") == pytest.approx(-hip_bend(sag, "l"))
+
+
+def test_lunge_back_leg_is_the_lower_knee():
+    assert lunge_legs(_f(l_knee=(0, 280), r_knee=(50, 200))) == ("r", "l")
+    assert lunge_legs(_f(l_knee=(0, 200), r_knee=(50, 280))) == ("l", "r")
+
+
+def test_knee_height_zero_on_floor():
+    f = _f(l_knee=(0, 300), r_knee=(0, 200), l_ankle=(0, 300), r_ankle=(0, 300), l_heel=(0, 300),
+           r_heel=(0, 300), l_foot_index=(0, 300), r_foot_index=(0, 300))
+    assert knee_height(f, "l", 100) == pytest.approx(0) and knee_height(f, "r", 100) == pytest.approx(1)
