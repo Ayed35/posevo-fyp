@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from calibration import auc, best_threshold, replay, upsample  # noqa: E402
-from features import (heel_lift, hip_back, hip_bend, hip_depth, knee_height, lunge_legs,  # noqa: E402
+from features import (heel_lift, hip_back, hip_bend, hip_depth, knee_height, lunge_legs, trunk_lean_signed,  # noqa: E402
                       shoulder_height, trunk_lean)
 
 
@@ -96,3 +96,10 @@ def test_knee_height_zero_on_floor():
     f = _f(l_knee=(0, 300), r_knee=(0, 200), l_ankle=(0, 300), r_ankle=(0, 300), l_heel=(0, 300),
            r_heel=(0, 300), l_foot_index=(0, 300), r_foot_index=(0, 300))
     assert knee_height(f, "l", 100) == pytest.approx(0) and knee_height(f, "r", 100) == pytest.approx(1)
+
+
+def test_trunk_lean_signed_forward_and_back():
+    fwd = _f(l_shoulder=(10, 0), l_hip=(0, 100))
+    back = _f(l_shoulder=(-10, 0), l_hip=(0, 100))
+    assert trunk_lean_signed(fwd, "l", 1) > 0 and trunk_lean_signed(back, "l", 1) < 0
+    assert trunk_lean_signed(fwd, "l", -1) < 0

@@ -113,3 +113,10 @@ def test_lockout_alert_needs_two_flagged_tops_in_a_row():
     from push_up import lockout_alerts
     assert lockout_alerts([True, False, True, False]) == [False, False, False, False]
     assert lockout_alerts([True, True, True, False, True]) == [False, True, True, False, False]
+
+
+def test_shallow_repeated_movement_is_reported_as_incomplete_bottom():
+    # starts in the start position (1.0) and dips to 0.85 > down 0.80 again and again: no rep, all reported
+    c = RepCounter(0.80, 0.90, 15, amplitude=0.10)
+    events = [c.update(v) for v in incomplete_wave(5, low=0.70, high=1.0)[:3] + incomplete_wave(5, low=0.84, high=1.0)]
+    assert c.count == 0 and events.count("incomplete_bottom") >= 4 and len(c.shallow) >= 4

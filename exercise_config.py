@@ -23,8 +23,15 @@ EXERCISES = {
                 "min_valid_pct": 50, "rep_signal": "shoulder_height", "rep_down": 0.80,
                 "rep_up": 0.90, "rep_amplitude": 0.10,
                 "plank_knee_min": 130},
+    # deadlift: one rep = bottom -> standing -> bottom, counted on hip flexion (180 - hip angle);
+    # bone_tol/rep thresholds are initial values, checked in 11_deadlift_calibration.py (1 rep per video)
+    "deadlift": {"view": "side", "joints": ("shoulder", "hip", "knee"), "lowest": None, "bone_tol": 0.30,
+                 "rep_signal": "hip_flexion", "rep_down": 30, "rep_up": 60, "rep_amplitude": 20},
     # bone_tol 0.3 for push-up and shoulder confirmed by the visual check of rejected frames
     # (CLAUDE.md decisions 11, 12). Shoulder: arms are assigned by image x (pose_utils.relabel_by_x)
+    # shoulder press: both arms by image x; counted on elbow flexion (180 - mean elbow angle), start
+    # position = dumbbells at the shoulders; one rep = bottom -> top -> bottom (shoulder_press.py)
     "shoulder": {"view": "front", "joints": ("shoulder", "elbow", "wrist"), "lowest": None, "bone_tol": 0.30,
-                 "min_valid_pct": 80},
+                 "min_valid_pct": 80, "rep_signal": "elbow_flexion", "rep_down": 50, "rep_up": 80,
+                 "rep_amplitude": 20},
 }

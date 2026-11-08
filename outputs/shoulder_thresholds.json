@@ -1,0 +1,50 @@
+{
+ "source": "Mendeley shoulder front, train subjects, quality >= cut-off",
+ "filter": "OnlineAngleFilter",
+ "rule": "95th percentile of reps in good videos",
+ "video_auc_any": 0.748046875,
+ "errors": {
+  "incomplete_lockout": {
+   "feature": "lockout_worse_arm",
+   "fail_if": "below",
+   "definition": "arms not fully straight overhead",
+   "threshold_online": 136.83457196000322,
+   "threshold_offline": 141.5048551482759,
+   "ci_low": 132.4440889852113,
+   "ci_high": 145.36314080577958,
+   "flagged_good_pct": 5.4,
+   "flagged_bad_pct": 22.2,
+   "separation": 0.6983748778103617,
+   "n_good": 186,
+   "n_bad": 176
+  },
+  "not_low_enough": {
+   "feature": "depth_worse_arm",
+   "fail_if": "above",
+   "definition": "dumbbells not lowered to about shoulder level",
+   "threshold_online": 83.77687062751582,
+   "threshold_offline": 82.2823810556304,
+   "ci_low": 74.49334507214763,
+   "ci_high": 88.24219014196018,
+   "flagged_good_pct": 5.4,
+   "flagged_bad_pct": 9.7,
+   "separation": 0.5059872922776149,
+   "n_good": 186,
+   "n_bad": 176
+  },
+  "asymmetry": {
+   "feature": "asymmetry_max",
+   "fail_if": "above",
+   "definition": "one arm higher than the other",
+   "threshold_online": 0.2493702473727275,
+   "threshold_offline": 0.1788126509379594,
+   "ci_low": 0.21748709883937523,
+   "ci_high": 0.30186894170566414,
+   "flagged_good_pct": 5.4,
+   "flagged_bad_pct": 10.8,
+   "separation": 0.5133797653958945,
+   "n_good": 186,
+   "n_bad": 176
+  }
+ }
+}

@@ -97,3 +97,30 @@ def knee_height(frame, side, shin_ref):
     ankle/heel/toe point in the image (largest y). 0 = knee on the floor."""
     floor = max(frame[f"{s}_{j}"][1] for s in ("l", "r") for j in ("ankle", "heel", "foot_index"))
     return (floor - frame[f"{side}_knee"][1]) / shin_ref
+
+
+def facing_from_knees(frames, side, vis_thr=VIS_THRESHOLD):
+    """+1 / -1 facing image-right / left, from the knee being in front of the hip when the hips are
+    bent (deadlift, squat). Works without foot landmarks. None if never measurable."""
+    dx = []
+    for f in frames:
+        if visible(f, (f"{side}_shoulder", f"{side}_hip", f"{side}_knee"), vis_thr):
+            hip = joint_angle(f[f"{side}_shoulder"][:2], f[f"{side}_hip"][:2], f[f"{side}_knee"][:2])
+            if hip < 140:
+                dx.append(f[f"{side}_knee"][0] - f[f"{side}_hip"][0])
+    return None if not dx else (1 if np.median(dx) > 0 else -1)
+
+
+def trunk_lean_signed(frame, side, face):
+    """Trunk angle from vertical, degrees, SIGNED: > 0 shoulder in front of the hip (bent forward),
+    < 0 shoulder behind the hip (leaning back, deadlift overextension)."""
+    sx, sy = frame[f"{side}_shoulder"][:2]
+    hx, hy = frame[f"{side}_hip"][:2]
+    return math.degrees(math.atan2((sx - hx) * face, hy - sy))
+
+
+def torso_length(frame, side):
+    """Shoulder-hip pixel distance. Flexing the spine (rounded back) shortens this straight-line
+    distance, so torso_length / straight-torso length is a proxy for back rounding (no spine
+    landmarks in MediaPipe)."""
+    return math.dist(frame[f"{side}_shoulder"][:2], frame[f"{side}_hip"][:2])

@@ -18,11 +18,27 @@ CORRECTIONS = {
         # also said when the arms move but never straighten, so no rep is counted (decision 17)
         "incomplete_lockout": ("Straighten your arms", "advice"),
     },
+    "shoulder": {  # NOT FINAL: thresholds pending Ayed (12_shoulder_calibration.py)
+        "incomplete_lockout": ("Press all the way up", "advice"),
+        "not_low_enough": ("Lower to shoulder level", "advice"),
+        "asymmetry": ("Keep both arms level", "advice"),
+    },
     "lunge": {  # failed ALEX reps go TOO DEEP (REPORT_NOTES 2026-11-08); wording by Ayed (decision 21)
         "back_knee_low": ("Back knee off the floor", "warning"),
         "front_knee_90": ("Don't sink too low", "advice"),
         "straight_back": ("Chest up", "advice"),  # mild cue, conservative threshold
     },
+}
+
+# Counter events for movement that is NOT counted (rep_counter.py, decision 17): which correction
+# to say. incomplete_top = did not get back to the start position; incomplete_bottom = did not
+# finish the effort phase. None = no message for that exercise (yet).
+INCOMPLETE = {
+    "squat": {"incomplete_top": None, "incomplete_bottom": ("squat", "hips_below_knees")},
+    "push_up": {"incomplete_top": ("push_up", "incomplete_lockout"), "incomplete_bottom": ("push_up", "not_deep_enough")},
+    "lunge": {"incomplete_top": None, "incomplete_bottom": None},
+    "shoulder": {"incomplete_top": None, "incomplete_bottom": ("shoulder", "incomplete_lockout")},
+    "deadlift": {"incomplete_top": None, "incomplete_bottom": None},
 }
 
 GOOD_REP = "Good rep"

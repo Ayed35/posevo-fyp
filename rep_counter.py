@@ -18,6 +18,10 @@ least `amplitude`) watches for a real descent (below down_thr) followed by a ris
 down BEFORE reaching up_thr. That is a repetition without the top (push-up: arms never straightened,
 squat: never stood up). It is not counted, but update() returns "incomplete_top" so the app can
 say e.g. "Straighten your arms" instead of looking broken (decision 17; push-up 021 bad).
+The mirror case is "incomplete_bottom": from the start position (above up_thr) the signal goes down
+and turns back up WITHOUT reaching down_thr, i.e. the effort phase was not finished (squat /
+push-up: too shallow; shoulder press 003 bad: arms never pressed overhead). Also not counted, also
+reported (list `shallow`). What each event means per exercise: feedback_messages.INCOMPLETE.
 
 Pose gate (optional, push-up): update(value, pose_ok) where pose_ok is True / False / None
 (unknown) per frame, e.g. "knees straight = plank". A rep, or an incomplete top, whose frames are
@@ -46,6 +50,7 @@ class RepCounter:
     count: int = 0
     reps: list = field(default_factory=list)
     incomplete: list = field(default_factory=list)  # frames of the tops that stayed below up_thr
+    shallow: list = field(default_factory=list)     # frames of the bottoms that stayed above down_thr
     rejected: list = field(default_factory=list)    # reps rejected by the pose gate
     _frame: int = -1
     _start: int = 0
@@ -55,16 +60,20 @@ class RepCounter:
     _ext: float = None       # running extreme since the last turning point
     _ext_frame: int = 0
     _went_down: bool = False  # a real descent (below down_thr) since the last top
+    _went_up: bool = False    # back in the start position (above up_thr) since the last bottom
     _rep_pose: list = field(default_factory=lambda: [0, 0])  # [bad, good] pose frames since the rep started
     _seg_pose: list = field(default_factory=lambda: [0, 0])  # [bad, good] since the last top
 
     def _turning_point(self, value):
-        """Track turns of the signal; returns 'incomplete_top' at a top that stayed below up_thr."""
+        """Track turns of the signal; returns 'incomplete_top' at a top that stayed below up_thr,
+        'incomplete_bottom' at a bottom that stayed above down_thr."""
         if self._ext is None:
             self._ext, self._ext_frame = value, self._frame
             return None
         if value < self.down_thr:
             self._went_down = True
+        if value > self.up_thr:
+            self._went_up = True
         if self._rising:
             if value > self._ext:
                 self._ext, self._ext_frame = value, self._frame
@@ -85,21 +94,34 @@ class RepCounter:
             if value < self._ext:
                 self._ext, self._ext_frame = value, self._frame
             elif value > self._ext + self.amplitude:          # turned up: the bottom was at _ext
+                bottom, bottom_frame = self._ext, self._ext_frame
                 self._rising, self._ext, self._ext_frame = True, value, self._frame
+                if self._went_up and bottom > self.down_thr:
+                    self._went_up = False
+                    rejected = self._seg_pose[0] > self._seg_pose[1]
+                    self._seg_pose = [0, 0]
+                    if rejected:
+                        return None
+                    self.shallow.append(bottom_frame)
+                    return "incomplete_bottom"
+                self._went_up = False
         return None
 
     def update(self, angle, pose_ok=None):
         """Feed one frame's filtered angle (or None) and optionally whether the body is in the right
-        pose. Returns "rep" when a rep was completed, "incomplete_top" when a repetition turned back
-        down without reaching the top, else None."""
+        pose. Returns "rep" when a rep was completed, "incomplete_top" / "incomplete_bottom" when a
+        repetition turned back without reaching the top / the bottom, else None."""
         self._frame += 1
         if pose_ok is not None:
             for tally in (self._rep_pose, self._seg_pose):
                 tally[0 if pose_ok is False else 1] += 1
         if angle is None:
             return None
-        if self.amplitude > 0 and self._turning_point(angle) == "incomplete_top":
-            return "incomplete_top"
+        event = self._turning_point(angle) if self.amplitude > 0 else None
+        return self._step(angle, pose_ok) or event
+
+    def _step(self, angle, pose_ok):
+        """The repetition state machine for one measured frame; returns "rep" or None."""
         if self.state == "waiting":
             if angle > self.up_thr:
                 self.state = "up"
@@ -132,6 +154,15 @@ def counter_signal(frames, fps, cfg):
 
     side = best_side(frames, cfg["joints"])
     flt = OnlineAngleFilter(fps)
+    if cfg["rep_signal"] == "hip_flexion":
+        # deadlift starts at the BOTTOM: 180 - hip angle is high at the bottom (the start position)
+        # and low standing, so one rep = bottom -> top -> bottom
+        ref = reference_lengths(frames, side, cfg["joints"])
+        out = []
+        for f in frames:
+            a = check_angle(f, side, cfg["joints"], ref, None, bone_tol=cfg["bone_tol"])[0]
+            out.append(flt.update(None if a is None else 180 - a))
+        return out
     if cfg["rep_signal"] == "shoulder_height":
         arm = straight_arm_length(frames, side)
         return [flt.update(None if f is None else shoulder_height(f, side, arm)) for f in frames]
