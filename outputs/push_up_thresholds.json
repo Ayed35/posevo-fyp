@@ -1,0 +1,53 @@
+{
+ "source": "Mendeley push_up side, train subjects, quality >= cut-off",
+ "filter": "OnlineAngleFilter",
+ "rule": "95th percentile of reps in good videos",
+ "video_auc_any": 0.90625,
+ "errors": {
+  "sagging": {
+   "feature": "hip_bend_min",
+   "fail_if": "below",
+   "definition": "hips drop below the shoulder-ankle line",
+   "threshold_online": -12.411093765807871,
+   "threshold_offline": -13.711914728483109,
+   "ci_low": -14.091914358034796,
+   "ci_high": -8.887284197212537,
+   "flagged_good_pct": 5.1,
+   "flagged_bad_pct": 30.1,
+   "separation": 0.5934231697506034,
+   "bad_direction_ok": true,
+   "n_good": 176,
+   "n_bad": 113
+  },
+  "piking": {
+   "feature": "hip_bend_max",
+   "fail_if": "above",
+   "definition": "hips rise above the shoulder-ankle line",
+   "threshold_online": 13.116031170532011,
+   "threshold_offline": 13.471535747819926,
+   "ci_low": 10.241352222104414,
+   "ci_high": 19.469467609745553,
+   "flagged_good_pct": 5.1,
+   "flagged_bad_pct": 29.2,
+   "separation": 0.5057320997586484,
+   "bad_direction_ok": true,
+   "n_good": 176,
+   "n_bad": 113
+  },
+  "not_deep_enough": {
+   "feature": "depth_min",
+   "fail_if": "above",
+   "definition": "chest not lowered enough (elbows short of ~90 deg)",
+   "threshold_online": 0.6369474378143118,
+   "threshold_offline": 0.6054418261638885,
+   "ci_low": 0.5438535057775183,
+   "ci_high": 0.6631508973194344,
+   "flagged_good_pct": 5.1,
+   "flagged_bad_pct": 17.7,
+   "separation": 0.6713093322606597,
+   "bad_direction_ok": true,
+   "n_good": 176,
+   "n_bad": 113
+  }
+ }
+}

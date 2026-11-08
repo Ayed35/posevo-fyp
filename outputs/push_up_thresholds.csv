@@ -1,0 +1,4 @@
+error,feature,fail_if,definition,threshold_online,threshold_offline,ci_low,ci_high,flagged_good_pct,flagged_bad_pct,separation,bad_direction_ok,n_good,n_bad
+sagging,hip_bend_min,below,hips drop below the shoulder-ankle line,-12.411093765807871,-13.711914728483109,-14.091914358034796,-8.887284197212537,5.1,30.1,0.5934231697506034,True,176,113
+piking,hip_bend_max,above,hips rise above the shoulder-ankle line,13.116031170532011,13.471535747819926,10.241352222104414,19.469467609745553,5.1,29.2,0.5057320997586484,True,176,113
+not_deep_enough,depth_min,above,chest not lowered enough (elbows short of ~90 deg),0.6369474378143118,0.6054418261638885,0.5438535057775183,0.6631508973194344,5.1,17.7,0.6713093322606597,True,176,113

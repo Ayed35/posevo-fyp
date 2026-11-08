@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+from pose_utils import joint_angle
 from signal_utils import VIS_THRESHOLD
 
 
@@ -67,3 +68,17 @@ def straight_arm_length(frames, side, vis_thr=VIS_THRESHOLD):
     d = [math.dist(f[f"{side}_shoulder"][:2], f[f"{side}_wrist"][:2]) for f in frames
          if visible(f, (f"{side}_shoulder", f"{side}_wrist"), vis_thr)]
     return float(np.percentile(d, 90)) if d else None
+
+
+def hip_bend(frame, side):
+    """Push-up body line: 180 - shoulder-hip-ankle angle, in degrees, SIGNED: > 0 when the hip is
+    above the shoulder-ankle line (piking), < 0 when below it (sagging), 0 for a straight body.
+    None if the shoulder-ankle line is vertical (not a push-up position)."""
+    sx, sy = frame[f"{side}_shoulder"][:2]
+    hx, hy = frame[f"{side}_hip"][:2]
+    ax, ay = frame[f"{side}_ankle"][:2]
+    if abs(ax - sx) < 1e-6:
+        return None
+    line_y = sy + (ay - sy) * (hx - sx) / (ax - sx)
+    bend = 180 - joint_angle((sx, sy), (hx, hy), (ax, ay))
+    return bend if hy <= line_y else -bend  # image y grows downwards: smaller y = higher

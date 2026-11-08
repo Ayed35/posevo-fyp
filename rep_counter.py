@@ -60,3 +60,29 @@ class RepCounter:
                     self.reps.append(Rep(self._start, self._bottom, self._frame, self._min))
                     return True
         return False
+
+
+def counter_signal(frames, fps, cfg):
+    """Filtered counter signal per frame for one recorded video (None where the filter has nothing),
+    as the live app would see it. cfg = exercise_config.EXERCISES[exercise]. Offline references:
+    bone lengths = video median, straight arm = 90th percentile (live: the pre-exercise check)."""
+    from features import shoulder_height, straight_arm_length
+    from pose_utils import best_side
+    from signal_utils import OnlineAngleFilter, check_angle, reference_lengths
+
+    side = best_side(frames, cfg["joints"])
+    flt = OnlineAngleFilter(fps)
+    if cfg["rep_signal"] == "shoulder_height":
+        arm = straight_arm_length(frames, side)
+        return [flt.update(None if f is None else shoulder_height(f, side, arm)) for f in frames]
+    ref = reference_lengths(frames, side, cfg["joints"])
+    return [flt.update(check_angle(f, side, cfg["joints"], ref, cfg["lowest"], bone_tol=cfg["bone_tol"])[0])
+            for f in frames]
+
+
+def count_reps(signal, fps, down, up):
+    """Run a RepCounter over a whole recorded signal; returns the counter (count, reps)."""
+    c = RepCounter(down, up, fps)
+    for value in signal:
+        c.update(value)
+    return c
