@@ -1,0 +1,89 @@
+{
+ "source": "Grymyr & Lawal (2025) conventional, train originals (splits.json)",
+ "filter": "OnlineAngleFilter",
+ "errors": {
+  "early_hip_elevation": {
+   "class": "conv_ehe",
+   "feature": "ehe_lead",
+   "meaning": "max (knee - hip progress) on the way up",
+   "expected_fail_if": "above",
+   "auc": 0.9913494809688581,
+   "n_fail": 34,
+   "n_pass": 34,
+   "threshold": 0.35806662040259807,
+   "fail_if": "above",
+   "sensitivity": 0.9705882352941176,
+   "specificity": 0.9705882352941176,
+   "balanced_accuracy": 0.9705882352941176,
+   "threshold_offline": 0.3964710619241043,
+   "ci_low": 0.3345112756922195,
+   "ci_high": 0.49049013487724213,
+   "separation": 0.9913494809688581,
+   "direction_as_expected": true
+  },
+  "overextension": {
+   "class": "conv_oe",
+   "feature": "oe_back",
+   "meaning": "most backward trunk lean near the top (deg)",
+   "expected_fail_if": "below",
+   "auc": 0.0,
+   "n_fail": 35,
+   "n_pass": 35,
+   "threshold": -13.454759474652668,
+   "fail_if": "below",
+   "sensitivity": 1.0,
+   "specificity": 1.0,
+   "balanced_accuracy": 1.0,
+   "threshold_offline": -13.567886026517566,
+   "ci_low": -15.478184334448322,
+   "ci_high": -12.818871124095772,
+   "separation": 1.0,
+   "direction_as_expected": true
+  },
+  "rounded_back": {
+   "class": "conv_rb",
+   "feature": "rb_torso",
+   "meaning": "min torso length / straight torso (proxy)",
+   "expected_fail_if": "below",
+   "auc": 0.48244897959183675,
+   "n_fail": 35,
+   "n_pass": 35,
+   "threshold": 0.8157182922656441,
+   "fail_if": "below",
+   "sensitivity": 0.5142857142857142,
+   "specificity": 0.6857142857142857,
+   "balanced_accuracy": 0.6,
+   "threshold_offline": 0.8177692052016372,
+   "ci_low": 0.7728632739219239,
+   "ci_high": 0.8804892497678626,
+   "separation": 0.5175510204081633,
+   "direction_as_expected": true
+  }
+ },
+ "online_minus_offline": {
+  "ehe_lead": {
+   "mean": 0.014,
+   "std": 0.04
+  },
+  "oe_back": {
+   "mean": 0.071,
+   "std": 0.213
+  },
+  "rb_torso": {
+   "mean": -0.002,
+   "std": 0.004
+  },
+  "hip_min": {
+   "mean": 0.002,
+   "std": 0.553
+  },
+  "knee_min": {
+   "mean": 0.029,
+   "std": 1.136
+  },
+  "trunk_fwd_max": {
+   "mean": 0.097,
+   "std": 0.302
+  }
+ }
+}

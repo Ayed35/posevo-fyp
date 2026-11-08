@@ -23,6 +23,10 @@ CORRECTIONS = {
         "not_low_enough": ("Lower to shoulder level", "advice"),
         "asymmetry": ("Keep both arms level", "advice"),
     },
+    "deadlift": {  # rounded back: no working feature yet (pending Ayed, REPORT_NOTES 2026-11-08)
+        "early_hip_elevation": ("Lift hips and chest together", "warning"),
+        "overextension": ("Don't lean back at the top", "warning"),
+    },
     "lunge": {  # failed ALEX reps go TOO DEEP (REPORT_NOTES 2026-11-08); wording by Ayed (decision 21)
         "back_knee_low": ("Back knee off the floor", "warning"),
         "front_knee_90": ("Don't sink too low", "advice"),
