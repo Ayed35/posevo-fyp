@@ -11,6 +11,13 @@ CORRECTIONS = {
         "feet_flat": ("Keep your heels down", "warning"),
         "hips_knees_together": ("Bend hips and knees together", "advice"),
     },
+    "push_up": {
+        "sagging": ("Hips up, keep your body straight", "warning"),
+        "piking": ("Lower your hips", "advice"),
+        "not_deep_enough": ("Go lower", "advice"),
+        # also said when the arms move but never straighten, so no rep is counted (decision 17)
+        "incomplete_lockout": ("Straighten your arms", "advice"),
+    },
 }
 
 GOOD_REP = "Good rep"

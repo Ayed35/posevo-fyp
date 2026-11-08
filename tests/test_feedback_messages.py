@@ -13,6 +13,11 @@ def test_every_squat_criterion_has_a_message():
     assert set(criteria) == set(CORRECTIONS["squat"])
 
 
+def test_every_push_up_error_has_a_message():
+    errors = json.loads((ROOT / "outputs" / "push_up_thresholds.json").read_text())["errors"]
+    assert set(errors) == set(CORRECTIONS["push_up"])
+
+
 def test_messages_are_short_ascii_english():
     for exercise, items in CORRECTIONS.items():
         for criterion, (text, severity) in items.items():

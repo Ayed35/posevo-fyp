@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rep_counter import RepCounter  # noqa: E402
@@ -49,3 +50,44 @@ def test_missing_frames_do_not_change_state():
 
 def test_too_fast_rep_is_rejected():
     assert run([170, 100, 170], fps=10, min_rep_s=0.4).count == 0
+
+
+# incomplete tops (decision 17): repeated movement that the counter does not count must be detected
+def incomplete_wave(n, fps=15, period_s=1.0, low=0.55, high=0.82):
+    t = np.arange(int(n * period_s * fps)) / fps
+    return list(high - (high - low) * (1 - np.cos(2 * np.pi * t / period_s)) / 2)
+
+
+def test_repeated_movement_without_lockout_is_detected():
+    # push-up-like signal that never reaches the top (up 0.90): no rep counted, every top reported
+    c = RepCounter(0.80, 0.90, 15, amplitude=0.10)
+    events = [c.update(v) for v in incomplete_wave(6)]
+    assert c.count == 0
+    assert events.count("incomplete_top") >= 5 and len(c.incomplete) == events.count("incomplete_top")
+
+
+def test_full_reps_give_no_incomplete_top():
+    c = RepCounter(0.80, 0.90, 15, amplitude=0.10)
+    events = [c.update(v) for v in incomplete_wave(5, high=1.0)]
+    assert c.count >= 4 and "incomplete_top" not in events
+
+
+def test_small_wobble_at_bottom_is_not_an_incomplete_top():
+    c = RepCounter(0.80, 0.90, 15, amplitude=0.10)
+    signal = [1.0] * 5 + [0.5, 0.55, 0.53, 0.56, 0.5] * 3 + [1.0] * 5
+    assert "incomplete_top" not in [c.update(v) for v in signal] and c.count == 1
+
+
+def test_real_video_021_bad_arms_never_straight():
+    """Mendeley push-up 021 bad (arms never straighten): 0 counted reps, many incomplete tops."""
+    from config import MENDELEY_DIR, OUTPUT_DIR
+    from exercise_config import EXERCISES
+    cache = OUTPUT_DIR / "landmark_cache"
+    if not any(cache.glob("*subject_021_push_up_bad_side*")):
+        pytest.skip("landmark cache for push-up 021 bad not available")
+    from pose_utils import load_landmarks
+    from rep_counter import count_reps, counter_signal
+    cfg = EXERCISES["push_up"]
+    fps, frames = load_landmarks(MENDELEY_DIR / "push_up" / "bad" / "side" / "subject_021_push_up_bad_side.mp4")
+    c = count_reps(counter_signal(frames, fps, cfg), fps, cfg["rep_down"], cfg["rep_up"], cfg["rep_amplitude"])
+    assert c.count == 0 and len(c.incomplete) >= 10
