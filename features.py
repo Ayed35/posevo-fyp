@@ -1,0 +1,51 @@
+"""Per-frame posture features (side view) from one frame's landmarks in pose_utils format
+{name: (x_px, y_px, visibility)}. Shared by the calibration scripts and the live app.
+Image y grows downwards. Lengths are divided by a reference thigh length so the features do not
+depend on how far the person stands from the camera.
+The caller only computes a feature on frames whose main angle passed check_angle (signal_utils),
+so the landmarks are already known to be on the body."""
+import math
+
+import numpy as np
+
+from signal_utils import VIS_THRESHOLD
+
+
+def visible(frame, names, vis_thr=VIS_THRESHOLD):
+    return frame is not None and all(frame[n][2] >= vis_thr for n in names)
+
+
+def facing(frames, side, vis_thr=VIS_THRESHOLD):
+    """+1 if the person faces image-right, -1 if image-left (toes point the way the person faces),
+    from the median heel->toe x direction over the frames; None if the feet are never visible."""
+    dx = [f[f"{side}_foot_index"][0] - f[f"{side}_heel"][0] for f in frames
+          if visible(f, (f"{side}_foot_index", f"{side}_heel"), vis_thr)]
+    return None if not dx else (1 if np.median(dx) > 0 else -1)
+
+
+def hip_depth(frame, side, thigh_ref):
+    """(hip y - knee y) / thigh length. > 0: hip below the knee (ALEX 'hips lower than knees')."""
+    return (frame[f"{side}_hip"][1] - frame[f"{side}_knee"][1]) / thigh_ref
+
+
+def hip_back(frame, side, thigh_ref, face):
+    """Horizontal distance of the hip BEHIND the ankle / thigh length (ALEX 'hips backwards').
+    > 0: hip behind the ankle (sitting back), < 0: hip in front of it."""
+    return (frame[f"{side}_ankle"][0] - frame[f"{side}_hip"][0]) * face / thigh_ref
+
+
+def trunk_lean(frame, side):
+    """Angle of the hip->shoulder line from vertical, degrees (0 = upright, 90 = horizontal)."""
+    sx, sy = frame[f"{side}_shoulder"][:2]
+    hx, hy = frame[f"{side}_hip"][:2]
+    return math.degrees(math.atan2(abs(sx - hx), hy - sy))
+
+
+def heel_lift(frame, side, vis_thr=VIS_THRESHOLD):
+    """Angle of the heel->toe line from horizontal, degrees; > 0 when the heel is higher than the
+    toes. None if heel or toe is not visible."""
+    if not visible(frame, (f"{side}_heel", f"{side}_foot_index"), vis_thr):
+        return None
+    hx, hy = frame[f"{side}_heel"][:2]
+    tx, ty = frame[f"{side}_foot_index"][:2]
+    return math.degrees(math.atan2(ty - hy, abs(tx - hx)))

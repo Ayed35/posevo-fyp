@@ -1,0 +1,144 @@
+{
+ "source": "ALEX-GYM-1 lateral, train persons (splits.json)",
+ "filter": "OnlineAngleFilter",
+ "frame_step_s": 0.15,
+ "min_measured_frames": 8,
+ "n_reps": 215,
+ "criteria": {
+  "hips_below_knees": {
+   "feature": "depth_max",
+   "meaning": "max (hip y - knee y) / thigh",
+   "auc": 0.12773451983685577,
+   "n_fail": 186,
+   "n_pass": 29,
+   "threshold": -0.05684736184597414,
+   "fail_if": "below",
+   "sensitivity": 0.8225806451612904,
+   "specificity": 0.896551724137931,
+   "balanced_accuracy": 0.8595661846496108,
+   "ci_low": -0.0983421962085835,
+   "ci_high": -0.02052666835040462,
+   "separation": 0.8722654801631442
+  },
+  "hips_backwards": {
+   "feature": "back_at_bottom",
+   "meaning": "hip behind ankle / thigh, at the deepest frame",
+   "auc": 0.14612807148175727,
+   "n_fail": 79,
+   "n_pass": 136,
+   "threshold": 0.4687507520023201,
+   "fail_if": "below",
+   "sensitivity": 0.7721518987341772,
+   "specificity": 0.8088235294117647,
+   "balanced_accuracy": 0.7904877140729709,
+   "ci_low": 0.41901582172494134,
+   "ci_high": 0.5060093274304123,
+   "separation": 0.8538719285182428
+  },
+  "lower_back_neutral": {
+   "feature": "trunk_max",
+   "meaning": "max trunk lean from vertical (deg), proxy: no spine landmarks",
+   "auc": 0.6046666666666667,
+   "n_fail": 15,
+   "n_pass": 200,
+   "threshold": 44.54318336649122,
+   "fail_if": "above",
+   "sensitivity": 0.6,
+   "specificity": 0.67,
+   "balanced_accuracy": 0.635,
+   "ci_low": 34.79463689305418,
+   "ci_high": 48.890834911520884,
+   "separation": 0.6046666666666667
+  },
+  "feet_flat": {
+   "feature": "heel_range",
+   "meaning": "heel lift range within the rep (deg)",
+   "auc": 0.7853938884216428,
+   "n_fail": 41,
+   "n_pass": 174,
+   "threshold": 10.841387482133083,
+   "fail_if": "above",
+   "sensitivity": 0.8292682926829268,
+   "specificity": 0.6264367816091954,
+   "balanced_accuracy": 0.7278525371460611,
+   "ci_low": 8.81865481574171,
+   "ci_high": 15.159732821786632,
+   "separation": 0.7853938884216428
+  },
+  "hips_knees_together": {
+   "feature": "sync_max",
+   "meaning": "max |knee progress - hip progress| on the way down",
+   "auc": 0.8155714285714286,
+   "n_fail": 40,
+   "n_pass": 175,
+   "threshold": 0.07160187077550711,
+   "fail_if": "above",
+   "sensitivity": 0.975,
+   "specificity": 0.6114285714285714,
+   "balanced_accuracy": 0.7932142857142856,
+   "ci_low": 0.07141406725651084,
+   "ci_high": 0.08842057857068852,
+   "separation": 0.8155714285714286
+  }
+ },
+ "alternatives": [
+  {
+   "criterion": "hips_below_knees",
+   "feature": "knee_min",
+   "auc": 0.9631071560993697,
+   "n_fail": 186,
+   "n_pass": 29,
+   "threshold": 65.72758887970069,
+   "fail_if": "above",
+   "sensitivity": 0.8978494623655914,
+   "specificity": 0.9310344827586207,
+   "balanced_accuracy": 0.914441972562106,
+   "ci_low": 55.91694569219453,
+   "ci_high": 68.26812623252971
+  },
+  {
+   "criterion": "feet_flat",
+   "feature": "back_at_bottom",
+   "auc": 0.06462012895991029,
+   "n_fail": 41,
+   "n_pass": 174,
+   "threshold": 0.412821218437004,
+   "fail_if": "below",
+   "sensitivity": 0.9512195121951219,
+   "specificity": 0.8908045977011494,
+   "balanced_accuracy": 0.9210120549481357,
+   "ci_low": 0.39165970977687237,
+   "ci_high": 0.412821218437004
+  }
+ ],
+ "online_minus_offline": {
+  "knee_min": {
+   "mean": 0.3,
+   "std": 0.63
+  },
+  "hip_min": {
+   "mean": 0.38,
+   "std": 1.06
+  },
+  "depth_max": {
+   "mean": -0.0,
+   "std": 0.01
+  },
+  "back_at_bottom": {
+   "mean": 0.0,
+   "std": 0.01
+  },
+  "trunk_max": {
+   "mean": -0.08,
+   "std": 0.21
+  },
+  "heel_range": {
+   "mean": -0.36,
+   "std": 1.38
+  },
+  "sync_max": {
+   "mean": -0.0,
+   "std": 0.01
+  }
+ }
+}

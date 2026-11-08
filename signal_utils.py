@@ -131,10 +131,11 @@ def _segments(mask):
     return zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1))
 
 
-def smooth_angles(x, fps, max_gap_s=MAX_GAP_S):
+def smooth_angles(x, fps, max_gap_s=MAX_GAP_S, clip=(0, 180)):
     """Offline smoothing: fill short gaps, then per continuous segment a median filter (~0.2 s,
     removes single-frame spikes) and a Savitzky-Golay filter (~0.4 s, order 2, keeps the depth
-    of the movement's lowest point better than a moving average)."""
+    of the movement's lowest point better than a moving average).
+    clip=None for signals that are not angles (e.g. a height ratio that can be negative)."""
     x = fill_short_gaps(x, fps, max_gap_s)
     out = np.full(len(x), np.nan)
     med_k = _odd(0.2 * fps, 3)
@@ -146,7 +147,9 @@ def smooth_angles(x, fps, max_gap_s=MAX_GAP_S):
         if len(seg) >= sg_w:
             seg = savgol_filter(seg, sg_w, polyorder=2)
         out[start:end] = seg
-    return np.clip(out, 0, 180)  # Savitzky-Golay can overshoot slightly at peaks near 180
+    if clip is None:
+        return out
+    return np.clip(out, *clip)  # Savitzky-Golay can overshoot slightly at peaks near 180
 
 
 class OnlineAngleFilter:
