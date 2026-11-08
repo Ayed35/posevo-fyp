@@ -1,0 +1,13 @@
+exercise,quality,file,manual_count,partial_excluded,confidence,counted_by,note
+squat,good,subject_012_squat_good_side.mp4,12,1,high,claude-frame-strip,partial rep at 0.0 s (starts at the bottom)
+squat,good,subject_004_squat_good_side.mp4,10,2,high,claude-frame-strip,partial reps at start (bottom at 0 s) and end (bottom at 31 s; clip ends before standing)
+squat,good,subject_014_squat_good_side.mp4,16,1,high,claude-frame-strip,partial rep at start; blur over the body on many bottoms
+squat,bad,subject_021_squat_bad_side.mp4,15,0,high,claude-frame-strip,shallow squats; last rep returns to standing at 30.1 s (checked at full frame rate)
+squat,bad,subject_003_squat_bad_side.mp4,,,low,claude-frame-strip,NOT COUNTED: fast reps (~1.3 s) never fully standing + blur + people walking past; estimate 20-22; Ayed to count by watching
+squat,bad,subject_004_squat_bad_side.mp4,12,1,high,claude-frame-strip,partial rep at 0.0 s
+push_up,good,subject_004_push_up_good_side.mp4,6,1,high,claude-frame-strip,starts going down at 0.0 s (partial); stands up at the end
+push_up,good,subject_008_push_up_good_side.mp4,8,1,high,claude-frame-strip,partial rep at 0.0 s
+push_up,good,subject_015_push_up_good_side.mp4,12,1,high,claude-frame-strip,partial rep at start
+push_up,bad,subject_001_push_up_bad_side.mp4,,,low,claude-frame-strip,NOT COUNTED: kneeling set-up 0-2 s then fast shallow reps (~1.1 s); estimate 18-19; Ayed to count by watching
+push_up,bad,subject_018_push_up_bad_side.mp4,8,1,high,claude-frame-strip,piked hips; partial rep at 0.0 s
+push_up,bad,subject_004_push_up_bad_side.mp4,7,1,medium,claude-frame-strip,two shallow dips (3.4 s and 20.4 s) counted as reps; partial rep at 0.0 s

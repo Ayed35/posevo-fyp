@@ -49,3 +49,21 @@ def heel_lift(frame, side, vis_thr=VIS_THRESHOLD):
     hx, hy = frame[f"{side}_heel"][:2]
     tx, ty = frame[f"{side}_foot_index"][:2]
     return math.degrees(math.atan2(ty - hy, abs(tx - hx)))
+
+
+def shoulder_height(frame, side, arm_ref, vis_thr=VIS_THRESHOLD):
+    """Push-up repetition signal: (wrist y - shoulder y) / straight-arm length. About 1 at the top
+    (arms straight under the shoulders), smaller as the chest goes down. Uses only the shoulder and
+    wrist, which stay well tracked when the elbow landmark collapses onto the shoulder at the
+    bottom (decision 11). None if either landmark is not visible."""
+    if not visible(frame, (f"{side}_shoulder", f"{side}_wrist"), vis_thr):
+        return None
+    return (frame[f"{side}_wrist"][1] - frame[f"{side}_shoulder"][1]) / arm_ref
+
+
+def straight_arm_length(frames, side, vis_thr=VIS_THRESHOLD):
+    """Offline reference for shoulder_height: 90th percentile of the shoulder-wrist pixel distance
+    (arms straight). The live app measures it in the starting plank instead."""
+    d = [math.dist(f[f"{side}_shoulder"][:2], f[f"{side}_wrist"][:2]) for f in frames
+         if visible(f, (f"{side}_shoulder", f"{side}_wrist"), vis_thr)]
+    return float(np.percentile(d, 90)) if d else None

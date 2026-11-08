@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from calibration import auc, best_threshold, replay, upsample  # noqa: E402
-from features import heel_lift, hip_back, hip_depth, trunk_lean  # noqa: E402
+from features import heel_lift, hip_back, hip_depth, shoulder_height, trunk_lean  # noqa: E402
 
 
 def test_upsample_interpolates_between_samples():
@@ -63,3 +63,15 @@ def test_trunk_lean_upright_and_horizontal():
 
 def test_heel_lift_positive_when_heel_up():
     assert heel_lift(_f(l_heel=(0, 90), l_foot_index=(10, 100)), "l") == pytest.approx(45)
+
+
+def test_shoulder_height_one_at_top_smaller_at_bottom():
+    top = _f(l_shoulder=(0, 100), l_wrist=(0, 200))
+    bottom = _f(l_shoulder=(0, 160), l_wrist=(0, 200))
+    assert shoulder_height(top, "l", 100) == pytest.approx(1.0)
+    assert shoulder_height(bottom, "l", 100) == pytest.approx(0.4)
+
+
+def test_shoulder_height_none_when_wrist_hidden():
+    f = {"l_shoulder": (0, 100, 0.9), "l_wrist": (0, 200, 0.1)}
+    assert shoulder_height(f, "l", 100) is None
