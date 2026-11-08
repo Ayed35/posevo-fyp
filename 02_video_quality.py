@@ -15,11 +15,10 @@ import matplotlib.pyplot as plt
 
 from config import MENDELEY_DIR, OUTPUT_DIR
 from exercise_config import EXERCISES
-from pose_utils import load_landmarks, best_side
+from pose_utils import load_landmarks, best_side, relabel_by_x
 from signal_utils import angle_series, valid_ratio
 
 REASONS = ["ok", "no_person", "low_visibility", "bone_length", "vertical_order", "out_of_range"]
-QUALITY_CUTOFF = None  # % valid frames; set after inspecting the distribution (see REPORT_NOTES.md)
 
 
 def md5(path):
@@ -45,12 +44,24 @@ for exercise, cfg in EXERCISES.items():
                 print(f"skip duplicate {path.name}")
                 continue
             fps, frames = load_landmarks(path)
-            side = best_side(frames, joints)
-            raw, valid, reasons = angle_series(frames, side, joints, cfg["lowest"], cfg["bone_tol"])
+            if view == "front":
+                # both arms, assigned by image x (decision 12); a frame is valid if at least one arm is
+                frames = relabel_by_x(frames)
+                series = [angle_series(frames, s, joints, cfg["lowest"], cfg["bone_tol"]) for s in ("il", "ir")]
+                raw = np.fmax(series[0][0], series[1][0])
+                valid = np.fmax(series[0][1], series[1][1])
+                both = ~np.isnan(series[0][1]) & ~np.isnan(series[1][1])
+                reasons = np.concatenate([series[0][2], series[1][2]])  # reasons counted per arm
+                side = "both"
+            else:
+                side = best_side(frames, joints)
+                raw, valid, reasons = angle_series(frames, side, joints, cfg["lowest"], cfg["bone_tol"])
+                both = None
             rows.append({
                 "exercise": exercise, "quality": quality, "view": view, "file": path.name,
                 "frames": len(frames), "fps": round(fps, 1), "side": side,
                 "detected_%": round(valid_ratio(raw), 1), "valid_%": round(valid_ratio(valid), 1),
+                "both_arms_valid_%": None if both is None else round(100 * both.mean(), 1),
                 **{f"n_{r}": int(np.sum(reasons == r)) for r in REASONS},
             })
             print(f"{path.name}: detected {rows[-1]['detected_%']}%, valid {rows[-1]['valid_%']}%", flush=True)
@@ -69,8 +80,9 @@ bins = np.arange(0, 105, 5)
 for ax, exercise in zip(axes, EXERCISES):
     d = df[df.exercise == exercise]
     ax.hist(d["valid_%"], bins=bins, color="#1f5fa8", edgecolor="white", linewidth=1.5)
-    if QUALITY_CUTOFF is not None:
-        ax.axvline(QUALITY_CUTOFF, color="#333333", linestyle="--", linewidth=1.2)
+    cut = EXERCISES[exercise]["min_valid_pct"]
+    ax.axvline(cut, color="#333333", linestyle="--", linewidth=1.2)
+    ax.text(cut - 1, ax.get_ylim()[1] * 0.95, f"cut-off {cut}%", ha="right", va="top", fontsize=8)
     ax.set_title(f"{exercise} ({EXERCISES[exercise]['view']} view, n={len(d)})", loc="left", fontsize=10)
     ax.set_xlabel("Frames with a valid angle (%)")
     ax.grid(axis="y", alpha=0.25)
@@ -85,9 +97,8 @@ print("\nShare of frames per reason (%)")
 print(reasons_pct.to_string())
 print("\nSummary of valid_% per exercise")
 print(df.groupby("exercise")["valid_%"].describe(percentiles=[0.1, 0.25, 0.5, 0.75]).round(1).to_string())
-if QUALITY_CUTOFF is not None:
-    df["kept"] = df["valid_%"] >= QUALITY_CUTOFF
-    print(f"\nKept at cut-off {QUALITY_CUTOFF}%:")
-    print(df.groupby(["exercise", "quality"])["kept"].agg(["sum", "count"]).to_string())
-    df.to_csv(OUTPUT_DIR / "video_quality.csv", index=False)
+df["kept"] = df["valid_%"] >= df["exercise"].map(lambda e: EXERCISES[e]["min_valid_pct"])
+print("\nKept at the per-exercise cut-off:")
+print(df.groupby(["exercise", "quality"])["kept"].agg(["sum", "count"]).to_string())
+df.to_csv(OUTPUT_DIR / "video_quality.csv", index=False)
 print("\nSaved: outputs/video_quality.csv, outputs/rejection_reasons.csv, outputs/video_quality_hist.png")

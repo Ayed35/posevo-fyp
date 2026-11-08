@@ -97,3 +97,21 @@ def best_side(frames, joints=("hip", "knee", "ankle")):
             for s in score:
                 score[s] += sum(f[f"{s}_{j}"][2] for j in joints)
     return max(score, key=score.get)
+
+
+def relabel_by_x(frames):
+    """Front view: MediaPipe swaps the left/right labels between frames (CLAUDE.md decision 12).
+    Re-key every joint by image position instead: 'il_<joint>' = point with the smaller x
+    (image-left), 'ir_<joint>' = the other one. Use side='il' / 'ir' afterwards."""
+    joints = sorted({n[2:] for n in LM})
+    out = []
+    for f in frames:
+        if f is None:
+            out.append(None)
+            continue
+        g = {}
+        for j in joints:
+            a, b = sorted((f[f"l_{j}"], f[f"r_{j}"]), key=lambda p: p[0])
+            g[f"il_{j}"], g[f"ir_{j}"] = a, b
+        out.append(g)
+    return out

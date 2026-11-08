@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pose_utils import joint_angle  # noqa: E402
+from pose_utils import LM, joint_angle, relabel_by_x  # noqa: E402
 from signal_utils import (OnlineAngleFilter, body_in_frame, check_angle,  # noqa: E402
                           fill_short_gaps, measured_only, reference_lengths, smooth_angles,
                           valid_angle, valid_ratio)
@@ -163,3 +163,14 @@ def test_online_filter_damps_spike():
     for _ in range(5):
         flt.update(160)
     assert flt.update(40) > 150
+
+
+# relabel_by_x (front view, decision 12)
+def test_relabel_by_x_fixes_swapped_labels():
+    # MediaPipe calls the image-right wrist "l_wrist" in this frame: relabelling follows x, not the label
+    f = {n: (100.0 if n.startswith("l_") else 300.0, 50.0, 0.9) for n in LM}
+    f["l_wrist"], f["r_wrist"] = (320.0, 40.0, 0.9), (90.0, 40.0, 0.8)
+    g = relabel_by_x([f, None])
+    assert g[1] is None
+    assert g[0]["il_wrist"] == (90.0, 40.0, 0.8) and g[0]["ir_wrist"] == (320.0, 40.0, 0.9)
+    assert g[0]["il_elbow"][0] == 100.0 and g[0]["ir_elbow"][0] == 300.0
