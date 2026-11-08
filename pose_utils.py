@@ -16,6 +16,9 @@ LM = {
     "l_wrist": 15, "r_wrist": 16, "l_hip": 23, "r_hip": 24,
     "l_knee": 25, "r_knee": 26, "l_ankle": 27, "r_ankle": 28,
 }
+# Feet, used for the heel-lift check on ALEX frames. Kept apart from LM so the existing Mendeley
+# landmark cache (built from LM) stays valid.
+LM_FEET = {"l_heel": 29, "r_heel": 30, "l_foot_index": 31, "r_foot_index": 32}
 
 
 def joint_angle(a, b, c):
@@ -25,10 +28,10 @@ def joint_angle(a, b, c):
     return 360 - ang if ang > 180 else ang
 
 
-def make_landmarker():
+def make_landmarker(mode=vision.RunningMode.VIDEO):
     options = vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(MODEL_PATH)),
-        running_mode=vision.RunningMode.VIDEO,
+        running_mode=mode,
         num_poses=1,
     )
     return vision.PoseLandmarker.create_from_options(options)
