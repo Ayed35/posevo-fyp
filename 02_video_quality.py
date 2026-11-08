@@ -4,9 +4,6 @@ reason per exercise. Files with a byte-identical copy (md5) are skipped.
 Run:  python 02_video_quality.py
 Outputs: outputs/video_quality.csv, outputs/rejection_reasons.csv, outputs/video_quality_hist.png
 """
-import hashlib
-from collections import defaultdict
-
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -14,6 +11,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from config import MENDELEY_DIR, OUTPUT_DIR
+from exclusions import excluded_files
 from exercise_config import EXERCISES
 from pose_utils import load_landmarks, best_side, relabel_by_x
 from signal_utils import angle_series, valid_ratio
@@ -21,22 +19,10 @@ from signal_utils import angle_series, valid_ratio
 REASONS = ["ok", "no_person", "low_visibility", "bone_length", "vertical_order", "out_of_range"]
 
 
-def md5(path):
-    h = hashlib.md5()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 rows = []
 for exercise, cfg in EXERCISES.items():
     view, joints = cfg["view"], cfg["joints"]
-    # duplicates are checked across all views and labels of the exercise
-    by_hash = defaultdict(list)
-    for p in (MENDELEY_DIR / exercise).rglob("*.mp4"):
-        by_hash[md5(p)].append(p)
-    duplicated = {p for group in by_hash.values() if len(group) > 1 for p in group}
+    duplicated = excluded_files(exercise)  # md5 duplicates, all views and labels (exclusions.py)
 
     for quality in ("good", "bad"):
         for path in sorted((MENDELEY_DIR / exercise / quality / view).glob("*.mp4")):
