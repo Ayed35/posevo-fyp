@@ -1,6 +1,26 @@
 {
  "source": "Grymyr & Lawal (2025) conventional, train originals (splits.json)",
  "filter": "OnlineAngleFilter",
+ "ordered_rule": {
+  "order": [
+   "overextension (independent)",
+   "early_hip_elevation",
+   "excessive_trunk_flexion only if no early_hip_elevation"
+  ],
+  "recall_pct": {
+   "conv_corr": 88.6,
+   "conv_ehe": 94.3,
+   "conv_oe": 100.0,
+   "conv_rb": 34.3
+  },
+  "precision_pct": {
+   "conv_corr": 100.0,
+   "conv_ehe": 57.9,
+   "conv_oe": 100.0,
+   "conv_rb": 70.6
+  },
+  "accuracy_pct": 79.28571428571428
+ },
  "errors": {
   "early_hip_elevation": {
    "class": "conv_ehe",
@@ -40,23 +60,23 @@
    "separation": 1.0,
    "direction_as_expected": true
   },
-  "rounded_back": {
+  "excessive_trunk_flexion": {
    "class": "conv_rb",
-   "feature": "rb_torso",
-   "meaning": "min torso length / straight torso (proxy)",
-   "expected_fail_if": "below",
-   "auc": 0.48244897959183675,
+   "feature": "trunk_fwd_max",
+   "meaning": "max forward trunk lean (deg)",
+   "expected_fail_if": "above",
+   "auc": 0.9779591836734693,
    "n_fail": 35,
    "n_pass": 35,
-   "threshold": 0.8157182922656441,
-   "fail_if": "below",
-   "sensitivity": 0.5142857142857142,
-   "specificity": 0.6857142857142857,
-   "balanced_accuracy": 0.6,
-   "threshold_offline": 0.8177692052016372,
-   "ci_low": 0.7728632739219239,
-   "ci_high": 0.8804892497678626,
-   "separation": 0.5175510204081633,
+   "threshold": 72.13545233552564,
+   "fail_if": "above",
+   "sensitivity": 0.9714285714285714,
+   "specificity": 0.8857142857142857,
+   "balanced_accuracy": 0.9285714285714286,
+   "threshold_offline": 71.45415150469415,
+   "ci_low": 71.39610981358982,
+   "ci_high": 75.33947890474082,
+   "separation": 0.9779591836734693,
    "direction_as_expected": true
   }
  },

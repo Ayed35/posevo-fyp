@@ -2,7 +2,8 @@
  "source": "Mendeley shoulder front, train subjects, quality >= cut-off",
  "filter": "OnlineAngleFilter",
  "rule": "95th percentile of reps in good videos",
- "video_auc_any": 0.748046875,
+ "video_auc_any": 0.7628676470588235,
+ "status": "NOT FINAL: waiting for Ayed's visual check of suspect good videos",
  "errors": {
   "incomplete_lockout": {
    "feature": "lockout_worse_arm",

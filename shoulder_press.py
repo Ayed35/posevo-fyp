@@ -59,9 +59,16 @@ def analyse_video(path, version="online"):
     ht = {a: np.where(np.isnan(height[a]), np.nan, filt(height[a])) for a in ARMS}
     asym = np.abs(ht["il"] - ht["ir"])   # NaN unless both arms valid in that frame
 
-    def worst(fn, arrays, window, pick):
-        vals = [fn(x[window]) for x in arrays if np.any(~np.isnan(x[window]))]
-        return pick(vals) if vals else np.nan
+    def worst(argfn, window, pick):
+        """(value, frame) of the worse arm: argfn = np.nanargmax / np.nanargmin per arm,
+        pick = min / max over the arms' values. (nan, None) if no arm measured."""
+        cands = []
+        for x in el.values():
+            seg = x[window]
+            if np.any(~np.isnan(seg)):
+                k = int(argfn(seg))
+                cands.append((float(seg[k]), window.start + k))
+        return pick(cands, key=lambda c: c[0]) if cands else (np.nan, None)
 
     reps = []
     for k, rep in enumerate(counter.reps):
@@ -70,9 +77,14 @@ def analyse_video(path, version="online"):
         # widen the window by 0.5 s on both sides to include both bottoms
         pad = int(round(0.5 * fps))
         wide = slice(max(0, rep.start - pad), min(n, rep.end + pad + 1))
+        lock, lock_f = worst(np.nanargmax, w, min)       # straightest point, worse arm
+        depth, depth_f = worst(np.nanargmin, wide, max)  # lowest point, worse arm
+        has_asym = np.any(~np.isnan(asym[wide]))
+        asym_f = wide.start + int(np.nanargmax(asym[wide])) if has_asym else None
         reps.append({"rep": k, "start_s": round(rep.start / fps, 2), "end_s": round(rep.end / fps, 2),
-                     "lockout_worse_arm": worst(np.nanmax, el.values(), w, min),      # straightest point, worse arm
-                     "depth_worse_arm": worst(np.nanmin, el.values(), wide, max),     # lowest point, worse arm
-                     "asymmetry_max": np.nanmax(asym[wide]) if np.any(~np.isnan(asym[wide])) else np.nan,
+                     "lockout_worse_arm": lock, "lockout_worse_arm_frame": lock_f,
+                     "depth_worse_arm": depth, "depth_worse_arm_frame": depth_f,
+                     "asymmetry_max": asym[asym_f] if has_asym else np.nan, "asymmetry_max_frame": asym_f,
                      "both_arms_%": round(100 * np.mean(~np.isnan(asym[wide])), 1)})
-    return {"fps": fps, "frames": frames, "counter": counter, "reps": reps, "incomplete": counter.incomplete}
+    return {"fps": fps, "frames": frames, "counter": counter, "reps": reps, "incomplete": counter.incomplete,
+            "shallow": counter.shallow}

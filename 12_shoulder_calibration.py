@@ -53,10 +53,12 @@ for v in videos.itertuples():
     path = MENDELEY_DIR / "shoulder" / v.quality / "front" / v.file
     on, off = analyse_video(path, "online"), analyse_video(path, "offline")
     for r_on, r_off in zip(on["reps"], off["reps"]):
-        rows.append({"video": v.file, "quality": v.quality, "incomplete_tops": len(on["incomplete"]), **r_on,
+        rows.append({"video": v.file, "quality": v.quality, "incomplete_tops": len(on["incomplete"]),
+                     "incomplete_bottoms": len(on["shallow"]), **r_on,
                      **{f"{k}_offline": r_off[k] for k in ("lockout_worse_arm", "depth_worse_arm", "asymmetry_max")}})
     if not on["reps"]:
-        rows.append({"video": v.file, "quality": v.quality, "incomplete_tops": len(on["incomplete"]), "rep": None})
+        rows.append({"video": v.file, "quality": v.quality, "incomplete_tops": len(on["incomplete"]),
+                     "incomplete_bottoms": len(on["shallow"]), "rep": None})
 reps = pd.DataFrame(rows)
 reps.to_csv(OUTPUT_DIR / "shoulder_rep_features.csv", index=False)
 counted = reps.dropna(subset=["rep"])
@@ -91,23 +93,36 @@ for e, r in thr.iterrows():
           f"CI [{r.ci_low:.2f}, {r.ci_high:.2f}] flagged good {r.flagged_good_pct}% bad {r.flagged_bad_pct}% "
           f"sep {r.separation:.2f}")
 
+# video level (as for the push-up): each bad video usually has ONE kind of error, so look at the
+# share of its reps flagged by each error, plus the incomplete_bottom events ("Press all the way up"
+# for presses that are never finished and therefore not counted, e.g. 003 bad)
 per_video = []
-for (video, q), d in counted.groupby(["video", "quality"]):
-    rec = {"video": video, "quality": q, "reps": len(d), "incomplete_tops": int(d["incomplete_tops"].iloc[0])}
+for (video, q), d in reps.groupby(["video", "quality"]):
+    c = d.dropna(subset=["rep"])
+    rec = {"video": video, "quality": q, "reps": len(c), "incomplete_bottoms": int(d["incomplete_bottoms"].iloc[0])}
     for e, r in thr.iterrows():
-        x = d[r.feature].dropna()
+        x = c[r.feature].dropna()
         rec[f"{e}_%"] = round(100 * flagged(x, r.threshold_online, r.fail_if).mean(), 1) if len(x) else np.nan
-    rec["any_%"] = np.nanmax([rec[f"{e}_%"] for e in ERRORS])
+    pct = {e: rec[f"{e}_%"] for e in ERRORS if not np.isnan(rec[f"{e}_%"])}
+    rec["any_%"] = max(pct.values()) if pct else np.nan
+    rec["dominant_error"] = max(pct, key=pct.get) if pct and max(pct.values()) > 0 else ""
+    if rec["reps"] == 0 and rec["incomplete_bottoms"] > 0:
+        rec["dominant_error"], rec["any_%"] = "incomplete_lockout (not counted)", 100.0
     per_video.append(rec)
-pv = pd.DataFrame(per_video).sort_values(["quality", "video"])
+pv = pd.DataFrame(per_video).sort_values(["quality", "any_%"], ascending=[True, False])
 pv.to_csv(OUTPUT_DIR / "shoulder_validation.csv", index=False)
-print("\nPer video, % of reps flagged")
+print("\nPer video, % of reps flagged by each error (sorted)")
 print(pv.to_string(index=False))
+print("\nVideos with one error in >= X% of their reps (incomplete presses that were not counted count as 100%)")
+for x in (100, 80, 50):
+    print(f"  >= {x}%: " + ", ".join(f"{q} {int((pv[pv.quality == q]['any_%'] >= x).sum())}/{(pv.quality == q).sum()}"
+                                     for q in ("bad", "good")))
 a_video = auc(pv.loc[pv.quality == "bad", "any_%"].dropna(), pv.loc[pv.quality == "good", "any_%"].dropna())
 print(f"\nVideo level: AUC of 'max % reps flagged by one error' bad vs good = {a_video:.2f}")
 
 json.dump({"source": "Mendeley shoulder front, train subjects, quality >= cut-off", "filter": "OnlineAngleFilter",
            "rule": f"{PERCENTILE}th percentile of reps in good videos", "video_auc_any": a_video,
+           "status": "NOT FINAL: waiting for Ayed's visual check of suspect good videos",
            "errors": {e: r.to_dict() for e, r in thr.iterrows()}},
           open(OUTPUT_DIR / "shoulder_thresholds.json", "w"), indent=1, default=float)
 

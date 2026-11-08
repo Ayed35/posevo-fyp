@@ -23,6 +23,11 @@ def test_every_lunge_criterion_has_a_message():
     assert set(criteria) == set(CORRECTIONS["lunge"])
 
 
+def test_every_deadlift_error_has_a_message():
+    errors = json.loads((ROOT / "outputs" / "deadlift_thresholds.json").read_text())["errors"]
+    assert set(errors) == set(CORRECTIONS["deadlift"])
+
+
 def test_messages_are_short_ascii_english():
     for exercise, items in CORRECTIONS.items():
         for criterion, (text, severity) in items.items():
