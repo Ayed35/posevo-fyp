@@ -11,3 +11,7 @@ push_up,good,subject_015_push_up_good_side.mp4,12,11,-1,100.0
 push_up,bad,subject_001_push_up_bad_side.mp4,18,18,0,100.0
 push_up,bad,subject_018_push_up_bad_side.mp4,8,8,0,100.0
 push_up,bad,subject_004_push_up_bad_side.mp4,7,6,-1,100.0
+shoulder,good,subject_014_shoulder_good_front.mp4,13,14,1,99.6
+shoulder,good,subject_015_shoulder_good_front.mp4,9,9,0,100.0
+shoulder,bad,subject_022_shoulder_bad_front.mp4,20,16,-4,99.1
+shoulder,bad,subject_024_shoulder_bad_front.mp4,11,7,-4,100.0
