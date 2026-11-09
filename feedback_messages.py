@@ -29,7 +29,7 @@ CORRECTIONS = {
         "excessive_trunk_flexion": ("Keep your chest up, back flat", "warning"),
     },
     "lunge": {  # failed ALEX reps go TOO DEEP (REPORT_NOTES 2026-11-08); wording by Ayed (decision 21)
-        "back_knee_low": ("Back knee off the floor", "warning"),
+        "back_knee_low": ("Back knee off the floor", "advice"),  # mild cue, conservative threshold (decision 24)
         "front_knee_90": ("Don't sink too low", "advice"),
         "straight_back": ("Chest up", "advice"),  # mild cue, conservative threshold
     },

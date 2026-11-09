@@ -34,8 +34,9 @@ CRITERIA = {
                       "min back-knee height above floor / shin"),
     "straight_back": ("Straight back (0.5 point) L", "trunk_max", "max trunk lean from vertical (deg), proxy"),
 }
-# mild cue with a conservative threshold: upper end of the 95% CI (Ayed, decision 21; as the squat)
-USE_CI_EDGE = {"straight_back"}
+# mild cue with a conservative threshold: the end of the 95% CI that reduces false alerts
+# (straight back: decision 21, as the squat; back knee: decision 24, AUC 0.67 < 0.7)
+USE_CI_EDGE = {"straight_back", "back_knee_low"}
 FEATURES = ["front_knee_min", "back_knee_min", "back_knee_angle_min", "trunk_max"]
 
 
@@ -170,7 +171,7 @@ for ax, (c, o) in zip(axes, thr.iterrows()):
     ax.grid(axis="y", alpha=0.25)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
-fig.suptitle("Lunge calibration (straight back: conservative threshold = CI upper end), ALEX-GYM-1 train reps, live filter (bar = median, dashed = threshold, "
+fig.suptitle("Lunge calibration (straight back, back knee: conservative threshold = CI end), ALEX-GYM-1 train reps, live filter (bar = median, dashed = threshold, "
              "band = 95% bootstrap interval over videos)", fontsize=10.5, x=0.01, ha="left")
 fig.tight_layout()
 fig.savefig(OUTPUT_DIR / "lunge_calibration.png", dpi=150)
