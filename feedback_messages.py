@@ -18,10 +18,10 @@ CORRECTIONS = {
         # also said when the arms move but never straighten, so no rep is counted (decision 17)
         "incomplete_lockout": ("Straighten your arms", "advice"),
     },
-    "shoulder": {  # NOT FINAL: thresholds pending Ayed (12_shoulder_calibration.py)
+    "shoulder": {  # final thresholds: 12_shoulder_calibration.py (decisions 23, 24)
         "incomplete_lockout": ("Press all the way up", "advice"),
-        "not_low_enough": ("Lower to shoulder level", "advice"),
-        "asymmetry": ("Keep both arms level", "advice"),
+        "not_low_enough": ("Lower to shoulder level", "advice"),  # mild cue, conservative threshold (decision 24)
+        "asymmetry": ("Keep both arms level", "advice"),  # mild cue, conservative threshold (decision 24)
     },
     "deadlift": {  # ordered: excessive_trunk_flexion only if early_hip_elevation did not fire (decision 22)
         "early_hip_elevation": ("Hips and chest rise together", "warning"),
@@ -42,7 +42,8 @@ INCOMPLETE = {
     "squat": {"incomplete_top": None, "incomplete_bottom": ("squat", "hips_below_knees")},
     "push_up": {"incomplete_top": ("push_up", "incomplete_lockout"), "incomplete_bottom": ("push_up", "not_deep_enough")},
     "lunge": {"incomplete_top": None, "incomplete_bottom": None},
-    "shoulder": {"incomplete_top": None, "incomplete_bottom": ("shoulder", "incomplete_lockout")},
+    # shoulder: incomplete_top = dumbbells not brought back down to the shoulders (024 bad)
+    "shoulder": {"incomplete_top": ("shoulder", "not_low_enough"), "incomplete_bottom": ("shoulder", "incomplete_lockout")},
     "deadlift": {"incomplete_top": None, "incomplete_bottom": None},
 }
 

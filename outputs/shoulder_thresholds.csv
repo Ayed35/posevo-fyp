@@ -1,4 +1,4 @@
-error,feature,fail_if,definition,threshold_online,threshold_offline,ci_low,ci_high,flagged_good_pct,flagged_bad_pct,separation,n_good,n_bad
-incomplete_lockout,lockout_worse_arm,below,arms not fully straight overhead,136.83457196000322,141.5048551482759,132.4440889852113,145.36314080577958,5.4,22.2,0.6983748778103617,186,176
-not_low_enough,depth_worse_arm,above,dumbbells not lowered to about shoulder level,83.77687062751582,82.2823810556304,74.49334507214763,88.24219014196018,5.4,9.7,0.5059872922776149,186,176
-asymmetry,asymmetry_max,above,one arm higher than the other,0.2493702473727275,0.1788126509379594,0.21748709883937523,0.30186894170566414,5.4,10.8,0.5133797653958945,186,176
+error,feature,fail_if,definition,threshold_online,threshold_offline,ci_low,ci_high,percentile_threshold,conservative,flagged_good_pct,flagged_bad_pct,separation,n_good,n_bad
+incomplete_lockout,lockout_worse_arm,below,arms not fully straight overhead,139.40900095371728,143.9550856756519,136.986561777216,147.3546034675469,139.40900095371728,False,5.2,27.3,0.7310385835095137,172,176
+not_low_enough,depth_worse_arm,above,dumbbells not lowered to about shoulder level,87.6746799604186,80.58217242255186,73.39287341763459,87.6746799604186,81.53062011990968,True,1.7,5.7,0.5178713002114165,172,176
+asymmetry,asymmetry_max,above,one arm higher than the other,0.3079428742962303,0.1814532918311977,0.21748709883937523,0.3079428742962303,0.25282884823707374,True,2.3,4.0,0.5308866279069768,172,176

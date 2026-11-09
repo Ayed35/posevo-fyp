@@ -28,6 +28,20 @@ def test_every_deadlift_error_has_a_message():
     assert set(errors) == set(CORRECTIONS["deadlift"])
 
 
+def test_every_shoulder_error_has_a_message():
+    errors = json.loads((ROOT / "outputs" / "shoulder_thresholds.json").read_text())["errors"]
+    assert set(errors) == set(CORRECTIONS["shoulder"])
+
+
+def test_conservative_shoulder_checks_are_mild_cues():
+    """Decision 24: depth and asymmetry use the conservative CI end and are 'advice'."""
+    errors = json.loads((ROOT / "outputs" / "shoulder_thresholds.json").read_text())["errors"]
+    for name in ("not_low_enough", "asymmetry"):
+        e = errors[name]
+        assert e["conservative"] and e["threshold_online"] == e["ci_high"]
+        assert CORRECTIONS["shoulder"][name][1] == "advice"
+
+
 def test_messages_are_short_ascii_english():
     for exercise, items in CORRECTIONS.items():
         for criterion, (text, severity) in items.items():

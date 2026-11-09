@@ -1,6 +1,10 @@
 """Step 12: shoulder press thresholds from Mendeley FRONT videos, TRAIN subjects only (splits.json),
 videos that pass the quality cut-off. Labels are per video (good / bad, no error type), so as for the
 push-up: threshold = 95th / 5th percentile of the reps in GOOD videos, checked on BAD videos.
+Label audit (decision 23): 022 good is left out of the GOOD calibration set (real incomplete lockout).
+Weak checks (decision 24): depth and asymmetry use the conservative end of their 95% CI (fewer false
+alerts) and are mild cues ("advice"), because of the visual evidence (021 good: depth threshold too
+strict; 001 good: asymmetry flags from a tracking error under the face blur).
 Errors (both arms by image x, shoulder_press.py):
   incomplete_lockout : arms not straight overhead -> straightest elbow angle in the rep, worse arm (fail if below)
   not_low_enough     : dumbbells not lowered      -> lowest elbow angle around the rep, worse arm (fail if above)
@@ -29,6 +33,11 @@ ERRORS = {
     "not_low_enough": ("depth_worse_arm", "above", "dumbbells not lowered to about shoulder level"),
     "asymmetry": ("asymmetry_max", "above", "one arm higher than the other"),
 }
+# Label audit (Ayed, 2026-11-08, outputs/shoulder_suspect_good_*.png): left out of the GOOD
+# calibration set only (not removed from the dataset; still listed in the video-level table)
+LABEL_AUDIT_EXCLUDE = {"subject_022_shoulder_good_front.mp4": "real incomplete lockout, elbows 128-132 deg at the top"}
+# conservative threshold = end of the 95% CI that reduces false alerts (decision 24)
+USE_CI_EDGE = {"not_low_enough", "asymmetry"}
 LABEL = {"lockout_worse_arm": "straightest elbow angle in the rep, worse arm (deg)",
          "depth_worse_arm": "lowest elbow angle, worse arm (deg)",
          "asymmetry_max": "max |left - right wrist height| / arm"}
@@ -62,7 +71,10 @@ for v in videos.itertuples():
 reps = pd.DataFrame(rows)
 reps.to_csv(OUTPUT_DIR / "shoulder_rep_features.csv", index=False)
 counted = reps.dropna(subset=["rep"])
-good, bad = counted[counted.quality == "good"], counted[counted.quality == "bad"]
+good_all, bad = counted[counted.quality == "good"], counted[counted.quality == "bad"]
+good = good_all[~good_all.video.isin(LABEL_AUDIT_EXCLUDE)]   # calibration set after the label audit
+print(f"Label audit: {len(good_all) - len(good)} reps of {len(LABEL_AUDIT_EXCLUDE)} good video(s) left out "
+      f"of the good calibration set")
 per_video_counts = reps.groupby("video")["rep"].count()
 print(f"Reps: {len(good)} good, {len(bad)} bad; reps per video median {per_video_counts.median():.0f} "
       f"(min {per_video_counts.min()}, max {per_video_counts.max()}); "
@@ -79,6 +91,10 @@ for err, (feat, fail_if, meaning) in ERRORS.items():
     boot = [percentile_threshold(np.concatenate([by_video[v] for v in rng.choice(vids, len(vids))]), fail_if)
             for _ in range(N_BOOT)]
     rec["ci_low"], rec["ci_high"] = np.nanpercentile(boot, [2.5, 97.5])
+    rec["percentile_threshold"] = rec["threshold_online"]
+    rec["conservative"] = err in USE_CI_EDGE
+    if rec["conservative"]:
+        rec["threshold_online"] = rec["ci_high"] if fail_if == "above" else rec["ci_low"]
     g, b = good[feat].dropna(), bad[feat].dropna()
     rec["flagged_good_pct"] = round(100 * flagged(g, rec["threshold_online"], fail_if).mean(), 1)
     rec["flagged_bad_pct"] = round(100 * flagged(b, rec["threshold_online"], fail_if).mean(), 1)
@@ -99,7 +115,8 @@ for e, r in thr.iterrows():
 per_video = []
 for (video, q), d in reps.groupby(["video", "quality"]):
     c = d.dropna(subset=["rep"])
-    rec = {"video": video, "quality": q, "reps": len(c), "incomplete_bottoms": int(d["incomplete_bottoms"].iloc[0])}
+    rec = {"video": video, "quality": q, "reps": len(c), "incomplete_bottoms": int(d["incomplete_bottoms"].iloc[0]),
+           "label_audit": LABEL_AUDIT_EXCLUDE.get(video, "")}
     for e, r in thr.iterrows():
         x = c[r.feature].dropna()
         rec[f"{e}_%"] = round(100 * flagged(x, r.threshold_online, r.fail_if).mean(), 1) if len(x) else np.nan
@@ -117,12 +134,15 @@ print("\nVideos with one error in >= X% of their reps (incomplete presses that w
 for x in (100, 80, 50):
     print(f"  >= {x}%: " + ", ".join(f"{q} {int((pv[pv.quality == q]['any_%'] >= x).sum())}/{(pv.quality == q).sum()}"
                                      for q in ("bad", "good")))
-a_video = auc(pv.loc[pv.quality == "bad", "any_%"].dropna(), pv.loc[pv.quality == "good", "any_%"].dropna())
-print(f"\nVideo level: AUC of 'max % reps flagged by one error' bad vs good = {a_video:.2f}")
+pv_good = pv[(pv.quality == "good") & (pv.label_audit == "")]
+a_video = auc(pv.loc[pv.quality == "bad", "any_%"].dropna(), pv_good["any_%"].dropna())
+print(f"\nVideo level (audited good): AUC of 'max % reps flagged by one error' bad vs good = {a_video:.2f}")
 
 json.dump({"source": "Mendeley shoulder front, train subjects, quality >= cut-off", "filter": "OnlineAngleFilter",
-           "rule": f"{PERCENTILE}th percentile of reps in good videos", "video_auc_any": a_video,
-           "status": "NOT FINAL: waiting for Ayed's visual check of suspect good videos",
+           "rule": f"{PERCENTILE}th percentile of reps in audited good videos; depth and asymmetry: conservative "
+                   "end of the 95% CI (decision 24)", "video_auc_any": a_video,
+           "label_audit_excluded_from_good": LABEL_AUDIT_EXCLUDE,
+           "status": "FINAL (decisions 23, 24; train only, test untouched until Sprint 5)",
            "errors": {e: r.to_dict() for e, r in thr.iterrows()}},
           open(OUTPUT_DIR / "shoulder_thresholds.json", "w"), indent=1, default=float)
 
@@ -138,16 +158,17 @@ for ax, (e, r) in zip(axes, thr.iterrows()):
     ax.axhline(r.threshold_online, color=INK, linestyle="--", linewidth=1)
     ax.text(0.5, r.threshold_online, f" {r.threshold_online:.2f} ", ha="center", va="center", fontsize=8,
             bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
-    ax.set_xticks([0, 1], [f"good videos\n(n={r.n_good} reps)", f"bad videos\n(n={r.n_bad} reps)"])
+    ax.set_xticks([0, 1], [f"good videos, audited\n(n={r.n_good} reps)", f"bad videos\n(n={r.n_bad} reps)"])
     ax.set_xlim(-0.55, 1.55)
-    ax.set_title(f"{e.replace('_', ' ')} (fail if {r.fail_if})\nflagged: good {r.flagged_good_pct}%, "
+    ax.set_title(f"{e.replace('_', ' ')} (fail if {r.fail_if}{', conservative' if r.conservative else ''})\nflagged: good {r.flagged_good_pct}%, "
                  f"bad {r.flagged_bad_pct}%", loc="left", fontsize=9.5)
     ax.set_ylabel(LABEL[r.feature], fontsize=8, color=MUTED)
     ax.grid(axis="y", alpha=0.25)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
 fig.suptitle(f"Shoulder press calibration, Mendeley train front videos, live filter (threshold = {PERCENTILE}th "
-             "percentile of reps in good videos, band = 95% bootstrap interval over videos)", fontsize=10, x=0.01, ha="left")
+             "percentile of audited good reps;\n"
+             "depth and asymmetry: conservative CI end; band = 95% bootstrap interval over videos)", fontsize=10, x=0.01, ha="left")
 fig.tight_layout()
 fig.savefig(OUTPUT_DIR / "shoulder_calibration.png", dpi=150)
 print("\nSaved: outputs/shoulder_rep_features.csv, shoulder_thresholds.csv/.json, shoulder_validation.csv, "
