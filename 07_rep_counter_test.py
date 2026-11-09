@@ -1,7 +1,8 @@
 """Step 7: repetition counter on continuous Mendeley videos (train subjects) vs manual counts.
 Pipeline per frame, as in the live app: counter signal -> OnlineAngleFilter -> RepCounter.
 Squat signal: knee angle after check_angle (visibility, bone length vs the video median, vertical
-order, range). Push-up signal: shoulder height above the wrist / straight-arm length
+order, range). Shoulder press (front view): 180 - mean elbow angle of both arms (shoulder_press.py).
+Push-up signal: shoulder height above the wrist / straight-arm length
 (features.shoulder_height), because the elbow angle loses the bottoms (first run, see REPORT_NOTES). Ground truth: data/manual_rep_counts.csv
 (full top-bottom-top cycles only; videos without a count are reported but not scored).
 Run:  python 07_rep_counter_test.py
@@ -17,19 +18,29 @@ from config import MENDELEY_DIR, OUTPUT_DIR, PROJECT_DIR
 from exercise_config import EXERCISES
 from pose_utils import load_landmarks
 from rep_counter import count_reps, counter_signal, pose_gate
+import shoulder_press
 
 SWEEP = {"squat": [(down, up) for down in (120, 130, 140) for up in (150, 160)],
-         "push_up": [(down, up) for down in (0.75, 0.80, 0.85) for up in (0.90, 0.95)]}
-Y_RANGE = {"angle": (40, 185), "shoulder_height": (0.2, 1.3)}
+         "push_up": [(down, up) for down in (0.75, 0.80, 0.85) for up in (0.90, 0.95)],
+         "shoulder": [(down, up) for down in (40, 50, 60) for up in (70, 80, 90)]}
+Y_RANGE = {"angle": (40, 185), "shoulder_height": (0.2, 1.3), "elbow_flexion": (0, 130)}
+
+
+def signal_and_gate(t, cfg):
+    """(fps, filtered counter signal, pose gate) for one video, as in the live app."""
+    path = MENDELEY_DIR / t.exercise / t.quality / cfg["view"] / t.file
+    if t.exercise == "shoulder":  # both arms by image x (decision 12)
+        fps, sig = shoulder_press.counter_signal(path)
+        return fps, sig, None
+    fps, frames = load_landmarks(path)
+    return fps, counter_signal(frames, fps, cfg), pose_gate(frames, cfg)  # push-up gate: plank (decision 19)
 
 
 truth = pd.read_csv(PROJECT_DIR / "data" / "manual_rep_counts.csv")
 signals, rows, sweep = {}, [], []
 for t in truth.itertuples():
     cfg = EXERCISES[t.exercise]
-    fps, frames = load_landmarks(MENDELEY_DIR / t.exercise / t.quality / "side" / t.file)
-    angles = counter_signal(frames, fps, cfg)
-    gate = pose_gate(frames, cfg)  # push-up: knees straight (plank), decision 19
+    fps, angles, gate = signal_and_gate(t, cfg)
     signals[t.file] = (fps, angles, gate)
     c = count_reps(angles, fps, cfg["rep_down"], cfg["rep_up"], gate=gate)
     rows.append({"exercise": t.exercise, "quality": t.quality, "file": t.file,
@@ -84,7 +95,7 @@ for ax, t, r in zip(axes.T.flat, truth.itertuples(), rows):
 for ax in axes[-1]:
     ax.set_xlabel("time (s)")
 fig.suptitle("Repetition counter on Mendeley train videos: live-filtered signal (squat: knee angle, deg; "
-             "push-up: shoulder height / straight arm), "
+             "push-up: shoulder height / straight arm; shoulder press: elbow flexion, deg),\n"
              "dashed = down/up thresholds, dots = counted reps", fontsize=10, x=0.01, ha="left")
 fig.tight_layout()
 fig.savefig(OUTPUT_DIR / "rep_count_signals.png", dpi=130)

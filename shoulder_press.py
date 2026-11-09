@@ -36,9 +36,8 @@ def press_signal(elbow, fps):
     return [flt.update(None if np.isnan(m) else 180 - float(m)) for m in mean]
 
 
-def analyse_video(path, version="online"):
-    fps, frames = load_landmarks(path)
-    frames = relabel_by_x(frames)
+def arm_series(frames):
+    """Per arm ('il', 'ir'): elbow angle and wrist height per frame (NaN where the arm fails the checks)."""
     n = len(frames)
     elbow = {a: np.full(n, np.nan) for a in ARMS}
     height = {a: np.full(n, np.nan) for a in ARMS}
@@ -53,6 +52,21 @@ def analyse_video(path, version="online"):
                 elbow[a][i] = e
                 h = wrist_height(f, a, arm_ref)   # only on frames whose arm passed the checks
                 height[a][i] = np.nan if h is None else h
+    return elbow, height
+
+
+def counter_signal(path):
+    """(fps, filtered press signal per frame) of one video, as the live counter sees it."""
+    fps, frames = load_landmarks(path)
+    elbow, _ = arm_series(relabel_by_x(frames))
+    return fps, press_signal(elbow, fps)
+
+
+def analyse_video(path, version="online"):
+    fps, frames = load_landmarks(path)
+    frames = relabel_by_x(frames)
+    n = len(frames)
+    elbow, height = arm_series(frames)
     counter = count_reps(press_signal(elbow, fps), fps, CFG["rep_down"], CFG["rep_up"], CFG["rep_amplitude"])
     filt = (lambda x: online_series(x, fps)) if version == "online" else (lambda x: smooth_angles(x, fps, clip=None))
     el = {a: np.where(np.isnan(elbow[a]), np.nan, filt(elbow[a])) for a in ARMS}
