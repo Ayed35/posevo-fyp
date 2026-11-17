@@ -13,6 +13,7 @@ type, duration. Never frames, images or video.
 """
 import csv
 import io
+import os
 import re
 import secrets
 import sqlite3
@@ -25,7 +26,7 @@ import feedback_messages as fm
 from config import OUTPUT_DIR
 from live_engine import SENSITIVITIES
 
-DB_PATH = OUTPUT_DIR / "posevo.db"
+DB_PATH = OUTPUT_DIR / "posevo.db"   # POSEVO_DB (environment) overrides it, e.g. for tests
 ROLES = ("user", "admin")
 EXPERIENCE = ("beginner", "intermediate", "advanced")
 MAX_FAILED, LOCK_MINUTES = 5, 5
@@ -169,8 +170,8 @@ _DUMMY_HASH = hash_password("dummy-password-1")
 
 
 class Store:
-    def __init__(self, path=DB_PATH):
-        self.path = path
+    def __init__(self, path=None):
+        self.path = path or os.environ.get("POSEVO_DB") or DB_PATH
         with self._conn() as c:
             c.executescript(SCHEMA)
             for ex in fm.CORRECTIONS:

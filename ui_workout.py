@@ -1,0 +1,224 @@
+"""Workout screens (UI_SPEC 2-5): choose exercise -> camera setup + body check -> live workout -> set summary.
+The camera stream goes from the browser to this Python process over localhost only (no STUN/TURN server,
+decision 31); frames are processed in memory and never saved. The set's numbers are saved to the local
+database when the set ends (decision 29)."""
+import uuid
+from datetime import datetime, timedelta
+
+import streamlit as st
+from streamlit_webrtc import WebRtcMode, webrtc_streamer
+
+import feedback_messages as fm
+from audio import AudioPlayer, render_all
+from camera import MEDIA_CONSTRAINTS, RTC_CONFIGURATION, PosevoProcessor
+from exercise_config import EXERCISES
+from ui_common import COLOURS, EXERCISE_ORDER, HOME_CHECKS, esc, go, stat, store
+
+
+@st.cache_resource(show_spinner="Preparing voice cues (first start only)...")
+def audio_player():
+    render_all()          # every message to a local WAV clip, once (decision 32)
+    return AudioPlayer()
+
+
+def enabled_exercises():
+    settings = store().exercise_settings()
+    return [ex for ex in EXERCISE_ORDER if settings.get(ex, {}).get("enabled", True)]
+
+
+# ---------------------------------------------------------------- choose exercise
+
+def page_home(user):
+    sets = store().sets(user, user.id)
+    week = [s for s in sets if datetime.fromisoformat(s["started_at"]) > datetime.now() - timedelta(days=7)]
+    reps = sum(s["reps"] for s in sets)
+    clean = f"{round(100 * sum(s['clean_reps'] for s in sets) / reps)}%" if reps else "-"
+    left, c1, c2 = st.columns([3, 1, 1])
+    left.markdown(f'<div class="pv-muted" style="margin-top:22px">Welcome back, {esc(user.display_name)}</div>'
+                  '<div class="pv-title">Pick your exercise</div>', unsafe_allow_html=True)
+    stat(c1, "This week", len(week), " sessions")
+    stat(c2, "Clean reps", clean, delay=0.08)
+    exercises = enabled_exercises()
+    if not exercises:
+        st.info("No exercise is turned on. Ask your trainer.")
+        return
+    cols = st.columns(len(exercises))
+    for i, (col, ex) in enumerate(zip(cols, exercises)):
+        view = "Front view" if EXERCISES[ex]["view"] == "front" else "Side view"
+        with col:
+            st.markdown(f'<div class="pv-ex" style="animation-delay:{0.1 + i * 0.08:.2f}s">'
+                        f'<div class="name">{esc(fm.EXERCISE_NAMES[ex])}</div>'
+                        f'<div class="pv-muted" style="margin-top:8px">{esc(HOME_CHECKS[ex])}</div>'
+                        f'<div class="pv-tag">{view}</div></div>', unsafe_allow_html=True)
+            if st.button("Start →", key=f"start-{ex}", type="primary"):
+                go("workout", exercise=ex, set_id=uuid.uuid4().hex[:8])
+    st.markdown('<div class="pv-note">Each exercise needs a specific camera angle. The next screen shows where '
+                'to place your laptop.</div>', unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------- setup and live workout
+
+def rows(items):
+    """[(label, icon, state word, colour)] -> HTML rows (status is never colour only)."""
+    return "".join(f'<div class="pv-row"><span>{esc(l)}</span><b style="color:{c}">{i} {esc(s)}</b></div>'
+                   for l, i, s, c in items)
+
+
+def steps_html(ex):
+    return "".join(f'<div class="pv-step"><span>{k + 1}</span><div>{esc(t)}</div></div>'
+                   for k, t in enumerate(fm.CAMERA_PLACEMENT[ex]))
+
+
+def setup_panel(ex, snap, proc):
+    st.markdown(f'<div class="pv-card"><h4>Placement for {esc(fm.EXERCISE_NAMES[ex].lower())}</h4>{steps_html(ex)}'
+                '</div>', unsafe_allow_html=True)
+    checks = snap.get("checks") or {}
+    order = ["in_frame", "one_person", "orientation_front" if EXERCISES[ex]["view"] == "front" else "orientation_side",
+             "start_pose", "measuring"]
+    items = []
+    for key in order:
+        ok = checks.get(key)
+        if key == "measuring" and not ok:
+            items.append((fm.BODY_CHECKS[key], "…", f"Hold still {int(snap.get('progress', 0.0) * 100)}%",
+                          COLOURS["advice"]))
+        elif ok:
+            items.append((fm.BODY_CHECKS[key], "✓", "OK", COLOURS["ok"]))
+        else:
+            items.append((fm.BODY_CHECKS[key], "✗", "Not yet", COLOURS["warning"]))
+    hint = snap.get("hint") or fm.SETUP["body_not_in_frame"]
+    st.markdown(f'<div class="pv-card"><h4>Body check</h4>{rows(items)}'
+                f'<div class="pv-muted" style="margin-top:6px">{esc(hint)}</div></div>', unsafe_allow_html=True)
+    if st.button("Start workout", type="primary", disabled=snap.get("phase") != "ready", key="start-workout"):
+        proc.start_requested = True
+    st.markdown('<div class="pv-note">The button unlocks when all checks pass.</div>', unsafe_allow_html=True)
+
+
+def live_panel(ex, snap, proc):
+    state = snap.get("check_state", {})
+    items = []
+    for crit, label in fm.CHECK_LABELS[ex].items():
+        s = state.get(crit, "ok")
+        items.append((label, "✓", "Good", COLOURS["ok"]) if s == "ok" else
+                     (label, "!", fm.CORRECTIONS[ex][crit][0], COLOURS[s]))
+    st.markdown(f'<div class="pv-card"><h4>Form checks</h4>{rows(items)}</div>', unsafe_allow_html=True)
+    quality = snap.get("rep_quality", [])
+    reps = quality[-12:]
+    first = len(quality) - len(reps)
+    chips = "".join(f'<div class="pv-chip" style="background:{COLOURS[q]}">{first + k + 1}</div>'
+                    for k, q in enumerate(reps)) or '<div class="pv-muted">No reps yet</div>'
+    legend = (f'<div class="pv-legend"><span style="color:{COLOURS["good"]}">■ Clean</span>'
+              f'<span style="color:{COLOURS["advice"]}">■ Advice</span>'
+              f'<span style="color:{COLOURS["warning"]}">■ Correction</span></div>')
+    st.markdown(f'<div class="pv-card"><h4>Last reps</h4><div class="pv-chips">{chips}</div>{legend}</div>',
+                unsafe_allow_html=True)
+    c1, c2 = st.columns(2)
+    if c1.button("Resume" if proc.paused else "Pause", key="pause"):
+        proc.set_paused(not proc.paused)
+    if c2.button("Unmute voice" if proc.muted else "Mute voice", key="mute"):
+        proc.muted = not proc.muted
+
+
+@st.fragment(run_every=0.4)
+def side_panel(ctx, ex, user):
+    proc = ctx.video_processor if ctx.state.playing else None
+    if proc is None:
+        st.markdown(f'<div class="pv-card"><h4>Set up your camera</h4>{steps_html(ex)}'
+                    '<div class="pv-muted">Press <b>Start</b> under the camera area to turn the camera on. '
+                    'The video is processed on this device and never recorded.</div></div>', unsafe_allow_html=True)
+        return
+    snap = proc.snapshot
+    if snap.get("phase") == "live":
+        live_panel(ex, snap, proc)
+        if st.button("End set", type="primary", key="end-set"):
+            summary = proc.finish()
+            if summary is not None:
+                store().save_set(user, summary)      # numbers only (decision 29)
+            st.session_state.summary = summary
+            st.session_state.page = "summary"
+            st.rerun(scope="app")
+    else:
+        setup_panel(ex, snap, proc)
+
+
+def page_workout(user):
+    ex = st.session_state.get("exercise")
+    if ex not in enabled_exercises():
+        go("home")
+    player = audio_player()
+    sensitivity = store().exercise_settings()[ex]["sensitivity"]     # admin setting (decision 30)
+    muted = not user.voice_on
+    if st.button("← Back to exercises", key="back"):
+        go("home")
+    st.markdown(f'<div class="pv-title" style="font-size:40px">{esc(fm.EXERCISE_NAMES[ex])}</div>',
+                unsafe_allow_html=True)
+    left, right = st.columns([2.3, 1], gap="large")
+
+    def factory():
+        proc = PosevoProcessor(ex, sensitivity, player)
+        proc.muted = muted                       # account setting: voice cues on/off
+        return proc
+
+    with left:
+        ctx = webrtc_streamer(
+            key=f"cam-{ex}-{st.session_state.set_id}",
+            mode=WebRtcMode.SENDRECV,
+            rtc_configuration=RTC_CONFIGURATION,
+            server_rtc_configuration=RTC_CONFIGURATION,
+            frontend_rtc_configuration=RTC_CONFIGURATION,
+            media_stream_constraints=MEDIA_CONSTRAINTS,
+            video_processor_factory=factory,
+            async_processing=True,
+            video_html_attrs={"style": {"width": "100%", "borderRadius": "20px", "border": "1px solid #22262E",
+                                        "background": "#0E1116"}, "autoPlay": True, "muted": True,
+                              "playsInline": True},
+        )
+        st.markdown('<div class="pv-note">Camera on · processed on this device · nothing recorded</div>',
+                    unsafe_allow_html=True)
+    with right:
+        side_panel(ctx, ex, user)
+
+
+# ---------------------------------------------------------------- set summary
+
+def page_summary(user):
+    s = st.session_state.get("summary")
+    ex = st.session_state.get("exercise")
+    if not s or ex is None:
+        st.markdown('<div class="pv-title">No set recorded</div><div class="pv-muted">The set ended before the '
+                    'body check passed, so there is nothing to show.</div>', unsafe_allow_html=True)
+        if st.button("Choose exercise", type="primary"):
+            go("home")
+        return
+    reps, clean = s["reps"], s["clean_reps"]
+    pct = f" / {round(100 * clean / reps)}%" if reps else ""
+    dur = int(round(s["duration_s"]))
+    st.markdown(f'<div class="pv-muted">Set complete · {esc(fm.EXERCISE_NAMES[ex])}</div>'
+                f'<div class="pv-title">Nice work, {esc(user.display_name)}</div>', unsafe_allow_html=True)
+    cols = st.columns(4)
+    for i, (col, (k, v, extra)) in enumerate(zip(cols, [("Reps", reps, ""), ("Clean reps", clean, pct),
+                                                        ("Duration", f"{dur // 60}:{dur % 60:02d}", ""),
+                                                        ("Incomplete", s["incomplete"], "")])):
+        stat(col, k, v, extra, delay=i * 0.08)
+    corr = s["corrections"]
+    total = max(sum(corr.values()), 1)
+    bars = ""
+    for crit, n in sorted(corr.items(), key=lambda kv: -kv[1]):
+        text, sev = fm.CORRECTIONS[ex][crit]
+        bars += (f'<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between">'
+                 f'<span>{esc(text)}</span><b>{n}×</b></div><div class="pv-bar"><div style="width:{100 * n / total:.0f}%;'
+                 f'background:{COLOURS[sev]}"></div></div></div>')
+    top = max(corr, key=corr.get) if corr and max(corr.values()) > 0 else None
+    tip = fm.TIPS[ex][top] if top else fm.CLEAN_SET_TIP
+    c1, c2 = st.columns([1.4, 1], gap="large")
+    c1.markdown(f'<div class="pv-card"><h4>Corrections this set</h4>{bars}</div>', unsafe_allow_html=True)
+    c2.markdown(f'<div class="pv-card"><h4>Next set tip</h4><div style="font-size:17px;line-height:1.5">'
+                f'{esc(tip)}</div></div>', unsafe_allow_html=True)
+    b1, b2, b3, _ = st.columns([1, 1, 1, 1])
+    if b1.button("Another set", type="primary"):
+        go("workout", set_id=uuid.uuid4().hex[:8])
+    if b2.button("Choose exercise"):
+        go("home")
+    if not user.is_admin and b3.button("View progress"):
+        go("progress")
+    st.markdown('<div class="pv-note">Saved to your history: reps, corrections and time only. No video was '
+                'recorded.</div>', unsafe_allow_html=True)
