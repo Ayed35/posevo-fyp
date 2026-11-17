@@ -36,7 +36,7 @@ import feedback_messages as fm
 from config import OUTPUT_DIR
 from exercise_config import EXERCISES
 from features import (facing, facing_from_knees, heel_lift, hip_back, hip_bend, hip_depth, knee_height,
-                      lunge_legs, shoulder_height, straight_arm_length, trunk_lean, trunk_lean_signed, visible)
+                      lunge_legs, shoulder_height, straight_arm_length, thigh_angle, trunk_lean, trunk_lean_signed, visible)
 from pose_utils import best_side
 from rep_counter import RepCounter
 from rep_features import DT, MIN_MEASURED, lunge_rep_values, resample_rep, squat_rep_features
@@ -237,7 +237,7 @@ class SquatAnalysis(Analysis):
     resampled frames through rep_features.squat_rep_features, the same function as the calibration.
     sparse=False = the first version (every frame, running checks); kept only to reproduce the comparison."""
     counter_key = "knee"
-    KEYS = ("knee", "hip", "depth", "back", "trunk", "heel")
+    KEYS = ("knee", "hip", "depth", "back", "trunk", "heel", "thigh")
 
     @property
     def running(self):
@@ -254,12 +254,13 @@ class SquatAnalysis(Analysis):
 
     def raw(self, f):
         r, side = self.refs, self.refs["side"]
-        out = dict.fromkeys(("knee", "depth", "back", "heel", "hip", "trunk"))
+        out = dict.fromkeys(self.KEYS)
         knee = check_angle(f, side, KNEE, r[KNEE], self.cfg["lowest"], bone_tol=self.cfg["bone_tol"])[0]
         if knee is None:
             return out
         out["knee"] = knee
         out["depth"] = hip_depth(f, side, r[KNEE][0])
+        out["thigh"] = thigh_angle(f, side)
         if r["face"] is None:      # facing not known yet: from the knee in front of the hip (deadlift rule)
             r["face"] = facing_from_knees([f], side)
         if r["face"] is not None:
@@ -897,8 +898,12 @@ class LiveEngine:
     def summary(self, duration_s=None):
         """Per-set statistics to show and store (decision 29: never frames)."""
         reps = self.counter.count
-        clean = sum(q == "good" for q in self.rep_quality)
-        return {"exercise": self.exercise, "reps": reps, "clean_reps": clean,
+        # decision 35: a rep is CLEAN if it has no correction (warning); advice (tips) does not break it.
+        # tip_reps = clean reps that had advice only; correction_reps = the others.
+        clean = sum(q != "warning" for q in self.rep_quality)
+        tips = sum(q == "advice" for q in self.rep_quality)
+        return {"exercise": self.exercise, "reps": reps, "clean_reps": clean, "tip_reps": tips,
+                "correction_reps": reps - clean,
                 "incomplete": self.incomplete_count,
                 "corrections": {c: n for c, n in self.corrections.items()},
                 "duration_s": duration_s if duration_s is not None else round((self.frame + 1) / self.fps, 1),

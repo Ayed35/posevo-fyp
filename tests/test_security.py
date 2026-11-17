@@ -164,7 +164,8 @@ def test_only_numbers_stored_per_set(store, user):
     with sqlite3.connect(store.path) as c:
         cols = [r[1] for r in c.execute("PRAGMA table_info(sets)")]
         tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert cols == ["id", "user_id", "exercise", "started_at", "reps", "clean_reps", "incomplete", "duration_s"]
+    assert cols == ["id", "user_id", "exercise", "started_at", "reps", "clean_reps", "incomplete", "duration_s",
+                    "tip_reps"]
     assert tables == {"users", "sets", "set_corrections", "exercise_settings", "message_overrides"}
     s = store.sets(user, user.id)[0]
     assert s["reps"] == 10 and s["corrections"] == {"hips_below_knees": 2, "feet_flat": 1}
@@ -195,3 +196,21 @@ def test_exercise_settings(store, admin):
     assert store.exercise_settings()["lunge"] == {"enabled": False, "sensitivity": "gentle"}
     with pytest.raises(ValueError):
         store.set_exercise(admin, "lunge", True, "extreme")
+
+
+def test_tip_reps_saved_exported_and_old_database_migrated(tmp_path):
+    """Decision 35: tip_reps column; a database made before it gets the column (old sets: 0)."""
+    import sqlite3 as sq
+    path = tmp_path / "old.db"
+    with sq.connect(path) as c:      # sets table as it was before decision 35
+        c.execute("CREATE TABLE sets (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, exercise TEXT NOT NULL, "
+                  "started_at TEXT NOT NULL, reps INTEGER NOT NULL, clean_reps INTEGER NOT NULL, "
+                  "incomplete INTEGER NOT NULL, duration_s REAL NOT NULL)")
+    s = Store(path)
+    u = s.create_user("trainer", "Trainer", ADMIN_PW, role="admin")
+    s.save_set(u, {**SUMMARY, "clean_reps": 9, "tip_reps": 2})
+    row = s.sets(u, u.id)[0]
+    assert row["tip_reps"] == 2 and row["clean_reps"] == 9
+    lines = s.export_csv(u).splitlines()
+    assert "with_tips" in lines[3] and lines[4].split(",")[3:6] == ["9", "2", "1"]
+    fm.set_overrides({})

@@ -21,7 +21,7 @@ from calibration import (PASS_PCT, best_threshold, bootstrap_pass_ci, evaluate_t
                          pass_threshold)
 from config import OUTPUT_DIR
 from exercise_config import EXERCISES
-from features import facing, heel_lift, hip_back, hip_depth, trunk_lean
+from features import facing, heel_lift, hip_back, hip_depth, thigh_angle, trunk_lean
 from pose_utils import best_side
 from rep_features import MIN_MEASURED, squat_rep_features
 from signal_utils import check_angle, reference_lengths
@@ -61,19 +61,20 @@ USE_CI_EDGE = {"forward_trunk_lean"}
 # Decision 34: checks with separation >= 0.7 use the specificity-first rule (calibration.pass_threshold)
 PASS_RULE = {"hips_below_knees", "hips_backwards", "feet_flat", "hips_knees_together"}
 MILD_MAX_FALSE = 20   # % of passed reps; a conservative mild cue above this also gets the pass rule
-FEATURES = ["knee_min", "hip_min", "depth_max", "back_at_bottom", "trunk_max", "heel_range", "sync_max"]
+FEATURES = ["knee_min", "hip_min", "depth_max", "back_at_bottom", "trunk_max", "heel_range", "sync_max", "thigh_min"]
 
 
 def frame_series(frames, side, knee_ref, hip_ref, face):
     """Per-frame raw features for one rep (NaN where the frame fails the checks)."""
     n = len(frames)
-    s = {k: np.full(n, np.nan) for k in ("knee", "hip", "depth", "back", "trunk", "heel")}
+    s = {k: np.full(n, np.nan) for k in ("knee", "hip", "depth", "back", "trunk", "heel", "thigh")}
     for i, f in enumerate(frames):
         knee, _ = check_angle(f, side, KNEE, knee_ref, CFG["lowest"], bone_tol=CFG["bone_tol"])
         if knee is None:
             continue
         s["knee"][i] = knee
         s["depth"][i] = hip_depth(f, side, knee_ref[0])
+        s["thigh"][i] = thigh_angle(f, side)   # decision 35 (measured frames only: knee check passed)
         if face is not None:
             s["back"][i] = hip_back(f, side, knee_ref[0], face)
         heel = heel_lift(f, side)

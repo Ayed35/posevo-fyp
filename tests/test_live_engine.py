@@ -194,7 +194,9 @@ def test_shallow_counted_squats_get_go_lower():
     assert all("hips_below_knees" in failed for failed in eng.rep_failed)
     lower = [e for e in events if e.criterion == "hips_below_knees"]
     assert len(lower) == 3 and lower[0].text == fm.correction("squat", "hips_below_knees")
-    assert eng.summary()["corrections"]["hips_below_knees"] == 3 and eng.summary()["clean_reps"] == 0
+    s = eng.summary()        # "Go lower" is advice: the reps stay clean, with tips (decision 35)
+    assert s["corrections"]["hips_below_knees"] == 3 and s["clean_reps"] == 3 and s["tip_reps"] == 3
+    assert s["correction_reps"] == 0
 
 
 def test_too_shallow_movement_is_reported_not_counted():
@@ -259,7 +261,8 @@ def test_summary_has_only_statistics():
     eng = ready_engine()
     run(eng, squat_frames(wave(2, low=60)))
     s = eng.summary()
-    assert set(s) == {"exercise", "reps", "clean_reps", "incomplete", "corrections", "duration_s", "rep_quality"}
+    assert set(s) == {"exercise", "reps", "clean_reps", "tip_reps", "correction_reps", "incomplete", "corrections",
+                      "duration_s", "rep_quality"}
     assert s["reps"] == 2 and len(s["rep_quality"]) == 2
 
 
@@ -410,3 +413,12 @@ def test_calibration_and_live_engine_use_the_same_rep_feature_code():
         src = (ROOT / script).read_text()
         assert f"from rep_features import MIN_MEASURED, {name}" in src and f"def {name}" not in src
         assert getattr(live_engine, name) is getattr(rep_features, name)
+
+
+def test_clean_rep_definition_advice_does_not_break_clean():
+    """Decision 35: clean = no correction (warning); advice-only reps are clean 'with tips'."""
+    eng = LiveEngine("squat", FPS)
+    eng.rep_quality = ["good", "advice", "warning", "advice", "good"]
+    eng.counter.count = 5
+    s = eng.summary(10.0)
+    assert (s["clean_reps"], s["tip_reps"], s["correction_reps"]) == (4, 2, 1)

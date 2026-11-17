@@ -52,10 +52,10 @@ def sync(knee, hip, min_range=10):
 
 
 def squat_rep_features(s, dt=DT, versions=("offline", "online")):
-    """s: 16 raw samples per value: knee, hip, depth, back, trunk, heel (NaN = not measured).
+    """s: 16 raw samples per value: knee, hip, depth, back, trunk, heel, optional thigh (NaN = not measured).
     Returns {version: {feature: value}} (06_squat_calibration.py)."""
     out = {}
-    replayed = {k: replay(v, dt, clip=(0, 180) if k in ("knee", "hip", "trunk") else None) for k, v in s.items()}
+    replayed = {k: replay(v, dt, clip=(0, 180) if k in ("knee", "hip", "trunk") else None) for k, v in s.items()}  # thigh: signed, no clip
     for j, version in enumerate(("offline", "online")):
         if version not in versions:
             continue
@@ -72,6 +72,8 @@ def squat_rep_features(s, dt=DT, versions=("offline", "online")):
             else np.nan,
             "sync_max": sync(knee, r["hip"]),
         }
+        if "thigh" in r:   # decision 35: depth = smallest thigh angle above horizontal (deepest point)
+            out[version]["thigh_min"] = _nanmin(r["thigh"])
     return out
 
 

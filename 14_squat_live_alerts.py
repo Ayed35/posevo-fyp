@@ -4,7 +4,8 @@ decision 10; test subjects untouched) through live_engine twice:
   dense  = first live version: rep values from EVERY frame (+ running checks during the rep)
   sparse = fix: each rep resampled to 16 evenly spaced frames and passed through the SAME function as the
            calibration (rep_features.squat_rep_features)
-and reports, per check, the % of counted reps flagged, and the % of clean reps (no check failed).
+and reports, per check, the % of counted reps flagged, and per rep: no cue / tips only (advice) / a
+correction (warning); clean = no correction (decision 35).
 Thresholds: 'previous' (balanced accuracy / conservative CI end, decisions 14, 24) or 'final' (decision 34:
 specificity first, threshold lets through 90% of trainer-passed ALEX train reps). Landmarks include heel/toe (pose_utils feet=True).
 Also per rep: the facing direction and how lateral the view is (shoulder-to-shoulder / torso length), to
@@ -57,7 +58,11 @@ for v in videos.itertuples():
         rec = {"file": v.file, "quality": v.quality, "mode": mode, "thresholds": version, "reps": n}
         for c in CRITERIA:
             rec[c] = 100 * np.mean([c in f for f in eng.rep_failed]) if n else np.nan
-        rec["clean"] = 100 * np.mean([not f for f in eng.rep_failed]) if n else np.nan
+        q = eng.rep_quality      # decision 35: clean = no correction; tips (advice) do not break it
+        rec["no_cue"] = 100 * np.mean([x == "good" for x in q]) if n else np.nan
+        rec["tips_only"] = 100 * np.mean([x == "advice" for x in q]) if n else np.nan
+        rec["correction"] = 100 * np.mean([x == "warning" for x in q]) if n else np.nan
+        rec["clean"] = rec["no_cue"] + rec["tips_only"] if n else np.nan
         rows.append(rec)
         if (mode, version) == ("sparse", "final"):
             side, face = eng.an.refs["side"], eng.an.refs["face"]
@@ -79,7 +84,7 @@ summary = []
 for (quality, mode, version), d in df.groupby(["quality", "mode", "thresholds"], sort=False):
     w = d["reps"]
     summary.append({"quality": quality, "mode": mode, "thresholds": version, "videos": len(d), "reps": int(w.sum()),
-                    **{c: round(float(np.nansum(d[c] * w) / w.sum()), 1) for c in CRITERIA + ["clean"]}})
+                    **{c: round(float(np.nansum(d[c] * w) / w.sum()), 1) for c in CRITERIA + ["no_cue", "tips_only", "correction", "clean"]}})
 summary = pd.DataFrame(summary)
 summary.to_csv(OUTPUT_DIR / "squat_live_alerts_summary.csv", index=False)
 print("\n% of counted reps flagged (rows: video label, method)")

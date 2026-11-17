@@ -189,6 +189,10 @@
   "sync_max": {
    "mean": -0.0,
    "std": 0.01
+  },
+  "thigh_min": {
+   "mean": 0.21,
+   "std": 0.49
   }
  }
 }

@@ -9,7 +9,9 @@ Security rules enforced HERE, not only in the UI:
 - A user can only read and change their own data; an admin can read any user's workout numbers.
 - 5 wrong passwords in a row lock the account for LOCK_MINUTES.
 Stored per set (decision 29): user, exercise, time, reps, clean reps, incomplete count, corrections per error
-type, duration. Never frames, images or video.
+type, duration. Never frames, images or video. Decision 35: clean rep = no correction (advice does not break
+it); tip_reps = clean reps with advice only; reps - clean_reps = reps with a correction. Sets saved before
+18 Nov 2026 counted only reps without any cue as clean (tip_reps 0 there).
 """
 import csv
 import io
@@ -58,7 +60,8 @@ CREATE TABLE IF NOT EXISTS sets (
     reps INTEGER NOT NULL,
     clean_reps INTEGER NOT NULL,
     incomplete INTEGER NOT NULL,
-    duration_s REAL NOT NULL
+    duration_s REAL NOT NULL,
+    tip_reps INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS set_corrections (
     set_id INTEGER NOT NULL REFERENCES sets(id) ON DELETE CASCADE,
@@ -174,6 +177,9 @@ class Store:
         self.path = path or os.environ.get("POSEVO_DB") or DB_PATH
         with self._conn() as c:
             c.executescript(SCHEMA)
+            cols = [r[1] for r in c.execute("PRAGMA table_info(sets)")]
+            if "tip_reps" not in cols:      # database made before decision 35
+                c.execute("ALTER TABLE sets ADD COLUMN tip_reps INTEGER NOT NULL DEFAULT 0")
             for ex in fm.CORRECTIONS:
                 c.execute("INSERT OR IGNORE INTO exercise_settings (exercise) VALUES (?)", (ex,))
         self.apply_message_overrides()
@@ -364,10 +370,11 @@ class Store:
         if summary["exercise"] not in fm.CORRECTIONS:
             raise ValueError("Unknown exercise.")
         with self._conn() as c:
-            cur = c.execute("INSERT INTO sets (user_id, exercise, started_at, reps, clean_reps, incomplete, duration_s)"
-                            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            cur = c.execute("INSERT INTO sets (user_id, exercise, started_at, reps, clean_reps, incomplete, duration_s,"
+                            " tip_reps) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             (u.id, summary["exercise"], started_at or _now(), int(summary["reps"]),
-                             int(summary["clean_reps"]), int(summary["incomplete"]), float(summary["duration_s"])))
+                             int(summary["clean_reps"]), int(summary["incomplete"]), float(summary["duration_s"]),
+                             int(summary.get("tip_reps", 0))))
             for crit, n in summary["corrections"].items():
                 if crit in fm.CORRECTIONS[summary["exercise"]]:
                     c.execute("INSERT INTO set_corrections (set_id, criterion, count) VALUES (?, ?, ?)",
@@ -405,9 +412,11 @@ class Store:
         w.writerow(["username", "display_name", "experience"])
         w.writerow([u.username, u.display_name, u.experience])
         w.writerow([])
-        w.writerow(["started_at", "exercise", "reps", "clean_reps", "incomplete", "duration_s"] + crits)
+        w.writerow(["started_at", "exercise", "reps", "clean_reps", "with_tips", "with_corrections", "incomplete",
+                    "duration_s"] + crits)
         for r in reversed(rows):
-            w.writerow([r["started_at"], r["exercise"], r["reps"], r["clean_reps"], r["incomplete"], r["duration_s"]]
+            w.writerow([r["started_at"], r["exercise"], r["reps"], r["clean_reps"], r["tip_reps"],
+                        r["reps"] - r["clean_reps"], r["incomplete"], r["duration_s"]]
                        + [r["corrections"].get(k.split(":")[1], "") if k.startswith(r["exercise"] + ":") else ""
                           for k in crits])
         return buf.getvalue()

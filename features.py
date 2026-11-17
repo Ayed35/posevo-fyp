@@ -124,3 +124,12 @@ def torso_length(frame, side):
     distance, so torso_length / straight-torso length is a proxy for back rounding (no spine
     landmarks in MediaPipe)."""
     return math.dist(frame[f"{side}_shoulder"][:2], frame[f"{side}_hip"][:2])
+
+
+def thigh_angle(frame, side):
+    """Squat depth (decision 35): angle of the hip->knee line above the horizontal, degrees, SIGNED:
+    > 0 hip above the knee (not yet parallel), 0 = thigh parallel to the floor, < 0 hip below the knee
+    (ALEX 'hips lower than knees'). Image y grows downwards."""
+    hx, hy = frame[f"{side}_hip"][:2]
+    kx, ky = frame[f"{side}_knee"][:2]
+    return math.degrees(math.atan2(ky - hy, abs(kx - hx)))

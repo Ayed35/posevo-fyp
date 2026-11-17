@@ -107,7 +107,7 @@ def live_panel(ex, snap, proc):
     chips = "".join(f'<div class="pv-chip" style="background:{COLOURS[q]}">{first + k + 1}</div>'
                     for k, q in enumerate(reps)) or '<div class="pv-muted">No reps yet</div>'
     legend = (f'<div class="pv-legend"><span style="color:{COLOURS["good"]}">■ Clean</span>'
-              f'<span style="color:{COLOURS["advice"]}">■ Advice</span>'
+              f'<span style="color:{COLOURS["advice"]}">■ Clean with tips</span>'
               f'<span style="color:{COLOURS["warning"]}">■ Correction</span></div>')
     st.markdown(f'<div class="pv-card"><h4>Last reps</h4><div class="pv-chips">{chips}</div>{legend}</div>',
                 unsafe_allow_html=True)
@@ -189,16 +189,19 @@ def page_summary(user):
         if st.button("Choose exercise", type="primary"):
             go("home")
         return
-    reps, clean = s["reps"], s["clean_reps"]
+    reps, clean = s["reps"], s["clean_reps"]          # clean = no correction; tips do not break it (decision 35)
+    tips = s.get("tip_reps", 0)
     pct = f" / {round(100 * clean / reps)}%" if reps else ""
     dur = int(round(s["duration_s"]))
     st.markdown(f'<div class="pv-muted">Set complete · {esc(fm.EXERCISE_NAMES[ex])}</div>'
                 f'<div class="pv-title">Nice work, {esc(user.display_name)}</div>', unsafe_allow_html=True)
-    cols = st.columns(4)
-    for i, (col, (k, v, extra)) in enumerate(zip(cols, [("Reps", reps, ""), ("Clean reps", clean, pct),
-                                                        ("Duration", f"{dur // 60}:{dur % 60:02d}", ""),
-                                                        ("Incomplete", s["incomplete"], "")])):
-        stat(col, k, v, extra, delay=i * 0.08)
+    cards = [("Reps", reps, ""), ("Clean reps", clean, pct), ("Clean with tips", tips, ""),
+             ("With corrections", reps - clean, ""), ("Duration", f"{dur // 60}:{dur % 60:02d}", ""),
+             ("Incomplete", s["incomplete"], "")]
+    for i, (col, (k, v, extra)) in enumerate(zip(st.columns(len(cards)), cards)):
+        stat(col, k, v, extra, delay=i * 0.06)
+    st.markdown('<div class="pv-note" style="margin-top:0">Clean = no correction. Tips (yellow) do not break a '
+                'clean rep.</div>', unsafe_allow_html=True)
     corr = s["corrections"]
     total = max(sum(corr.values()), 1)
     bars = ""
