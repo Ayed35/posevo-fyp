@@ -81,3 +81,15 @@ def test_tips_and_labels_cover_every_check():
     for ex, items in fm.CORRECTIONS.items():
         assert set(fm.TIPS[ex]) == set(items) == set(fm.CHECK_LABELS[ex])
         assert len(fm.CAMERA_PLACEMENT[ex]) == 3 and ex in fm.EXERCISE_NAMES
+
+
+def test_perf_row_has_numbers_only(tmp_path):
+    from perf_log import FIELDS, append_perf, perf_row
+    row = perf_row("squat", [10.0] * 90 + [40.0] * 10, active_s=4.0)
+    assert set(row) == set(FIELDS) and row["frames"] == 100 and row["mean_fps"] == 25.0
+    assert row["proc_ms_p50"] == 10.0 and row["proc_ms_p95"] == 40.0
+    path = tmp_path / "perf.csv"
+    append_perf(row, path)
+    append_perf(row, path)
+    lines = path.read_text().splitlines()
+    assert lines[0].split(",") == FIELDS and len(lines) == 3

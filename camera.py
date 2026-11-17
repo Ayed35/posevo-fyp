@@ -16,6 +16,7 @@ import feedback_messages as fm
 from live_engine import LiveEngine
 from live_pose import LivePose
 from overlay import draw_hud, draw_skeleton
+from perf_log import append_perf, perf_row
 
 BANNER_S = 2.5     # a feedback banner stays this long
 RTC_CONFIGURATION = {"iceServers": []}   # localhost only, no external STUN/TURN server (decision 31)
@@ -39,7 +40,9 @@ class PosevoProcessor(VideoProcessorBase):
         self._times = deque(maxlen=30)
         self._banner = None       # (text, severity, reason, until)
         self._said_ready = False
-        self.latency_ms = deque(maxlen=300)     # processing time per frame (Sprint 5: efficiency)
+        self.latency_ms = deque(maxlen=300)     # processing time per frame, recent (display)
+        self.live_ms = []         # processing time of every frame of the set (live, not paused): perf_log
+        self._logged = False
         self.snapshot = {"phase": "check", "count": 0, "checks": {}, "hint": None, "fps": 0.0,
                          "check_state": {}, "rep_quality": [], "progress": 0.0}
 
@@ -61,9 +64,13 @@ class PosevoProcessor(VideoProcessorBase):
                 end = self._pause_t0 if self.paused and self._pause_t0 else time.monotonic()
                 duration = end - self.started_at - self.paused_s
             s = self.engine.summary(round(duration, 1)) if self.engine.phase == "live" else None
-            lat = list(self.latency_ms)
-        if s is not None:
-            s["mean_processing_ms"] = round(float(np.mean(lat)), 1) if lat else None
+            live_ms = list(self.live_ms)
+            log = s is not None and not self._logged
+            self._logged = self._logged or log
+        if log:   # one row per set in outputs/perf_log.csv (numbers only)
+            row = perf_row(self.exercise, live_ms, duration)
+            append_perf(row)
+            s["perf"] = row
         return s
 
     # ----- per frame (webrtc worker thread)
@@ -124,7 +131,10 @@ class PosevoProcessor(VideoProcessorBase):
         draw_hud(img, exercise=self.exercise, fps=fps, count=eng.counter.count if live else None,
                  banner=banner[:3] if banner else None, angle=angle, lm=lm, hint=hint, paused=self.paused,
                  phase=eng.phase)
-        self.latency_ms.append(1000 * (time.perf_counter() - t0))
+        ms = 1000 * (time.perf_counter() - t0)
+        self.latency_ms.append(ms)
+        if live and not self.paused:
+            self.live_ms.append(ms)
         return av.VideoFrame.from_ndarray(img, format="bgr24")
 
     def on_ended(self):
