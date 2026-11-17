@@ -3,3 +3,4 @@ __pycache__/
 .DS_Store
 *.task
 outputs/landmark_cache/
+outputs/audio_cache/

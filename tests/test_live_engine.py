@@ -153,6 +153,27 @@ def test_check_hint_tells_what_to_fix():
     assert eng.update(side_frame(knee=100), W, H).hint == fm.SETUP["start_standing"]
 
 
+def front_frame(arm_up=0.0):
+    """Front view, arms by the shoulders (elbows bent) for the shoulder press."""
+    f = {}
+    for side, dx in (("l", 1), ("r", -1)):
+        sh, hip = (640 + dx * 90, 250), (640 + dx * 60, 450)
+        el = (sh[0] + dx * 70, sh[1] + 60)
+        wr = (el[0], el[1] - 110 - arm_up)
+        pts = {"shoulder": sh, "elbow": el, "wrist": wr, "hip": hip, "knee": (hip[0], 560), "ankle": (hip[0], 680),
+               "heel": (hip[0], 690), "foot_index": (hip[0] + dx * 10, 700)}
+        f.update({f"{side}_{j}": (x, y, 0.9) for j, (x, y) in pts.items()})
+    return f
+
+
+def test_shoulder_press_check_measures_both_arms():
+    eng = LiveEngine("shoulder", FPS)
+    for _ in range(int(CHECK_HOLD_S * FPS) + 1):
+        res = eng.update(front_frame(), W, H)
+    assert res.phase == "ready" and set(eng.an.refs) == {"il", "ir"}
+    assert body_check("shoulder", side_frame(), W, H)["orientation_front"] is False
+
+
 def test_push_up_check_needs_the_plank():
     assert body_check("push_up", side_frame(), W, H)["start_pose"] is False   # standing
 

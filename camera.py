@@ -1,0 +1,134 @@
+"""Per-frame processing of the webcam stream (decision 31), used by app.py through streamlit-webrtc.
+Each frame: mirror -> PoseLandmarker (VIDEO mode) -> LiveEngine (body check / live analysis) ->
+audio cue for new corrections -> skeleton + HUD drawn with OpenCV/PIL -> frame returned to the browser.
+No frame is stored anywhere: the image only lives in memory for the duration of recv().
+The Streamlit script reads `snapshot` (a dict replaced atomically every frame) and sets the control
+flags (start_requested, paused, muted, end_requested); the engine itself is only touched here."""
+import threading
+import time
+from collections import deque
+
+import av
+import numpy as np
+from streamlit_webrtc import VideoProcessorBase
+
+import feedback_messages as fm
+from live_engine import LiveEngine
+from live_pose import LivePose
+from overlay import draw_hud, draw_skeleton
+
+BANNER_S = 2.5     # a feedback banner stays this long
+RTC_CONFIGURATION = {"iceServers": []}   # localhost only, no external STUN/TURN server (decision 31)
+MEDIA_CONSTRAINTS = {"video": {"width": {"ideal": 1280}, "height": {"ideal": 720}, "frameRate": {"ideal": 30}},
+                     "audio": False}
+
+
+class PosevoProcessor(VideoProcessorBase):
+    def __init__(self, exercise, sensitivity="standard", player=None):
+        self.exercise = exercise
+        self.engine = LiveEngine(exercise, fps=30.0, sensitivity=sensitivity)
+        self.pose = LivePose()
+        self.player = player
+        self.lock = threading.Lock()
+        self.paused = False
+        self.muted = False
+        self.start_requested = False
+        self.started_at = None
+        self.paused_s = 0.0
+        self._pause_t0 = None
+        self._times = deque(maxlen=30)
+        self._banner = None       # (text, severity, reason, until)
+        self._said_ready = False
+        self.latency_ms = deque(maxlen=300)     # processing time per frame (Sprint 5: efficiency)
+        self.snapshot = {"phase": "check", "count": 0, "checks": {}, "hint": None, "fps": 0.0,
+                         "check_state": {}, "rep_quality": [], "progress": 0.0}
+
+    # ----- controls (called from the Streamlit script thread)
+
+    def set_paused(self, paused):
+        with self.lock:
+            if paused and not self.paused:
+                self._pause_t0 = time.monotonic()
+            elif not paused and self.paused and self._pause_t0 is not None:
+                self.paused_s += time.monotonic() - self._pause_t0
+            self.paused = paused
+
+    def finish(self):
+        """Statistics of the set (decision 29: numbers only)."""
+        with self.lock:
+            duration = 0.0
+            if self.started_at is not None:
+                end = self._pause_t0 if self.paused and self._pause_t0 else time.monotonic()
+                duration = end - self.started_at - self.paused_s
+            s = self.engine.summary(round(duration, 1)) if self.engine.phase == "live" else None
+            lat = list(self.latency_ms)
+        if s is not None:
+            s["mean_processing_ms"] = round(float(np.mean(lat)), 1) if lat else None
+        return s
+
+    # ----- per frame (webrtc worker thread)
+
+    def _fps(self):
+        now = time.monotonic()
+        self._times.append(now)
+        if len(self._times) < 2:
+            return 0.0
+        return (len(self._times) - 1) / (self._times[-1] - self._times[0])
+
+    def _speak(self, text):
+        if self.player is not None and not self.muted:
+            self.player.say(text)
+
+    def recv(self, frame):
+        t0 = time.perf_counter()
+        img = np.ascontiguousarray(frame.to_ndarray(format="bgr24")[:, ::-1])   # mirror, like a mirror
+        h, w = img.shape[:2]
+        fps = self._fps()
+        lm, n_people = self.pose.detect(img)
+        with self.lock:
+            eng = self.engine
+            if self.start_requested and eng.phase == "ready":
+                if fps > 5:
+                    eng.fps = fps            # filters and min rep time use the real camera rate
+                eng.start()
+                self.start_requested = False
+                self.started_at = time.monotonic()
+            res = None
+            if not (self.paused and eng.phase == "live"):
+                res = eng.update(lm, w, h, n_people)
+            now = time.monotonic()
+            if res is not None:
+                if res.phase == "ready" and not self._said_ready:
+                    self._said_ready = True
+                    self._speak(fm.SETUP["ready"])
+                for ev in res.events:
+                    if ev.kind in ("correction", "incomplete"):
+                        label = fm.CHECK_LABELS[self.exercise].get(ev.criterion, "")
+                        reason = f"{fm.SEVERITY_LABELS[ev.severity]} · {label}"
+                        self._banner = (ev.text, ev.severity, reason, now + BANNER_S)
+                        self._speak(ev.text)
+                    elif ev.kind == "rep" and (self._banner is None or self._banner[3] < now):
+                        self._banner = (ev.text, "good", None, now + 1.2)
+            banner = self._banner if self._banner and self._banner[3] >= now else None
+            live = eng.phase == "live"
+            highlight = res.highlight if (res is not None and live) else []
+            angle = res.angle if res is not None else None
+            hint = None if live else (res.hint if res is not None else None)
+            self.snapshot = {"phase": eng.phase, "count": eng.counter.count if live else 0,
+                             "checks": dict(res.checks) if res is not None and not live else {},
+                             "hint": hint, "fps": fps, "progress": eng.check_progress,
+                             "check_state": dict(eng.check_state) if live else {},
+                             "rep_quality": list(eng.rep_quality) if live else [],
+                             "banner": banner[:3] if banner else None, "paused": self.paused}
+        draw_skeleton(img, lm, highlight)
+        draw_hud(img, exercise=self.exercise, fps=fps, count=eng.counter.count if live else None,
+                 banner=banner[:3] if banner else None, angle=angle, lm=lm, hint=hint, paused=self.paused,
+                 phase=eng.phase)
+        self.latency_ms.append(1000 * (time.perf_counter() - t0))
+        return av.VideoFrame.from_ndarray(img, format="bgr24")
+
+    def on_ended(self):
+        try:
+            self.pose.close()
+        except Exception:
+            pass

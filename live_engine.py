@@ -494,6 +494,8 @@ class ShoulderAnalysis(Analysis):
                 for a in self.ARMS}
 
     def measure_refs(self, frames):
+        from pose_utils import relabel_by_x
+        frames = relabel_by_x(frames)      # arms by image x (decision 12)
         refs = {}
         for a in self.ARMS:
             ref = reference_lengths(frames, a, ELBOW)

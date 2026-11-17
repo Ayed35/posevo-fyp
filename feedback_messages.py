@@ -108,3 +108,37 @@ STATUS_LABELS = {"ok": "Good", "waiting": "Waiting"}
 def correction(exercise, criterion):
     """Text of the correction for one failed criterion."""
     return CORRECTIONS[exercise][criterion][0]
+
+
+# "Next set tip" on the summary screen, for the most frequent correction of the set
+TIPS = {
+    "squat": {
+        "hips_below_knees": "Sit back as if onto a low chair until your hips pass your knees, then drive up through your heels.",
+        "hips_backwards": "Start each rep by pushing your hips back, then bend your knees.",
+        "forward_trunk_lean": "Keep your chest up and your eyes forward as you go down.",
+        "feet_flat": "Keep your whole foot on the floor. Push through your heels.",
+        "hips_knees_together": "Bend at the hips and the knees at the same time, in one smooth movement.",
+    },
+    "push_up": {
+        "sagging": "Squeeze your glutes and brace your stomach so your hips stay in line.",
+        "piking": "Lower your hips until your body is one straight line from head to heels.",
+        "not_deep_enough": "Lower your chest until your elbows reach about 90 degrees.",
+        "incomplete_lockout": "Push all the way up until your arms are straight at the top of each rep.",
+    },
+    "lunge": {
+        "front_knee_90": "Stop when your front knee reaches about 90 degrees.",
+        "back_knee_low": "Lower the back knee until it is just above the floor, not on it.",
+        "straight_back": "Keep your chest up and your body upright through the whole lunge.",
+    },
+    "deadlift": {
+        "early_hip_elevation": "Push the floor away with your legs; hips and chest rise at the same speed.",
+        "excessive_trunk_flexion": "Keep your chest up and your back flat; hinge at the hips.",
+        "overextension": "Stand tall at the top. Do not lean back.",
+    },
+    "shoulder": {
+        "incomplete_lockout": "Press until your arms are straight above your head.",
+        "not_low_enough": "Bring the weights down to shoulder level on each rep.",
+        "asymmetry": "Move both arms together, at the same height.",
+    },
+}
+CLEAN_SET_TIP = "Clean set. Keep the same form, or add a few reps next time."

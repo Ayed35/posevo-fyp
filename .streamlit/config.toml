@@ -1,0 +1,15 @@
+# Local only (decisions 1, 31): no usage statistics, served on this machine only.
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "localhost"
+enableStaticServing = true
+headless = false
+
+[theme]
+base = "dark"
+primaryColor = "#C8F542"
+backgroundColor = "#0B0D10"
+secondaryBackgroundColor = "#14171C"
+textColor = "#F2F4F7"
