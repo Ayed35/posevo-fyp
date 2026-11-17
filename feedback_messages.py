@@ -142,3 +142,17 @@ TIPS = {
     },
 }
 CLEAN_SET_TIP = "Clean set. Keep the same form, or add a few reps next time."
+
+
+# Admin edits (decision 30). The texts above are the defaults; db.Store keeps only the admin's edited
+# texts and applies them here at start-up and after each edit. Severity never changes.
+import copy  # noqa: E402
+
+DEFAULT_CORRECTIONS = copy.deepcopy(CORRECTIONS)
+
+
+def set_overrides(overrides):
+    """overrides: {(exercise, criterion): text}. CORRECTIONS is updated in place (the live engine reads it)."""
+    for ex, items in DEFAULT_CORRECTIONS.items():
+        for crit, (text, severity) in items.items():
+            CORRECTIONS[ex][crit] = (overrides.get((ex, crit), text), severity)

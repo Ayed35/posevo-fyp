@@ -4,3 +4,5 @@ __pycache__/
 *.task
 outputs/landmark_cache/
 outputs/audio_cache/
+outputs/posevo.db
+outputs/*.db-journal
