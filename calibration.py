@@ -1,6 +1,7 @@
 """Shared calibration helpers: replay sampled frames through the live filter, and pick a threshold
 that separates correct from incorrect repetitions."""
 import numpy as np
+import pandas as pd
 
 from signal_utils import MAX_GAP_S, online_series, smooth_angles
 
@@ -81,3 +82,41 @@ def evaluate_threshold(x, failed, threshold, fail_if):
     flagged = x > threshold if fail_if == "above" else x < threshold
     sens, spec = flagged[failed].mean(), (~flagged[~failed]).mean()
     return {"sensitivity": float(sens), "specificity": float(spec), "balanced_accuracy": float((sens + spec) / 2)}
+
+
+# Decision 34 (2026-11-18): specificity-first thresholds for ALEX-calibrated checks (squat, lunge).
+# Best balanced accuracy on strongly imbalanced labels accepted many false alerts (REPORT_NOTES finding 5);
+# in live coaching a false alert costs more trust than a missed error. New rule: the threshold that lets
+# through PASS_PCT % of the reps the TRAINER PASSED (train split only), as the push-up / shoulder rule.
+PASS_PCT = 90
+
+
+def pass_threshold(x, passed, fail_if, pct=PASS_PCT):
+    """Value that lets through pct % of the passed reps: their pct-th percentile if errors are ABOVE,
+    their (100 - pct)-th percentile if errors are BELOW."""
+    x = np.asarray(x, float)[np.asarray(passed, bool)]
+    x = x[~np.isnan(x)]
+    if not len(x):
+        return np.nan
+    return float(np.percentile(x, pct if fail_if == "above" else 100 - pct))
+
+
+def flagged_pct(x, threshold, fail_if):
+    """% of the (non-missing) values beyond the threshold."""
+    x = np.asarray(x, float)
+    x = x[~np.isnan(x)]
+    if not len(x):
+        return np.nan
+    return float(100 * np.mean(x > threshold if fail_if == "above" else x < threshold))
+
+
+def bootstrap_pass_ci(df, feat, criterion, fail_if, rng, n=1000, group="video", pct=PASS_PCT):
+    """95% interval of pass_threshold when whole videos are resampled (reps of one video are not
+    independent). df: one row per rep, df[criterion] == 1 = trainer passed."""
+    videos = df[group].unique()
+    by_video = {v: df[df[group] == v] for v in videos}
+    thr = []
+    for _ in range(n):
+        d = pd.concat([by_video[v] for v in rng.choice(videos, len(videos))])
+        thr.append(pass_threshold(d[feat], d[criterion] == 1, fail_if, pct))
+    return tuple(np.nanpercentile(thr, [2.5, 97.5]))

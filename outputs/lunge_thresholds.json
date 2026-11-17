@@ -10,16 +10,25 @@
    "auc": 0.2857142857142857,
    "n_fail": 14,
    "n_pass": 64,
-   "threshold": 76.56344583162306,
+   "threshold": 74.42297587271366,
    "fail_if": "below",
-   "sensitivity": 0.6428571428571429,
-   "specificity": 0.828125,
-   "balanced_accuracy": 0.7354910714285714,
+   "sensitivity": 0.5,
+   "specificity": 0.890625,
+   "balanced_accuracy": 0.6953125,
    "best_threshold": 76.56344583162306,
    "threshold_offline": 77.55677194857407,
-   "ci_low": 71.12169133250143,
-   "ci_high": 85.18646246488012,
-   "separation": 0.7142857142857143
+   "ci_low": 73.32965688860999,
+   "ci_high": 76.9953816398784,
+   "separation": 0.7142857142857143,
+   "rule": "pass_p90",
+   "threshold_previous": 76.56344583162306,
+   "ci_low_previous": 71.12169133250143,
+   "ci_high_previous": 85.18646246488012,
+   "sensitivity_previous": 0.6428571428571429,
+   "specificity_previous": 0.828125,
+   "balanced_accuracy_previous": 0.7354910714285714,
+   "pass_flagged_previous_%": 17.1875,
+   "pass_flagged_%": 10.9375
   },
   "back_knee_low": {
    "feature": "back_knee_min",
@@ -36,7 +45,16 @@
    "threshold_offline": 0.3689751970216587,
    "ci_low": 0.3605940292726626,
    "ci_high": 0.4438931996070406,
-   "separation": 0.6734006734006734
+   "separation": 0.6734006734006734,
+   "rule": "conservative_ci_end",
+   "threshold_previous": 0.3605940292726626,
+   "ci_low_previous": 0.3605940292726626,
+   "ci_high_previous": 0.4438931996070406,
+   "sensitivity_previous": 0.4666666666666667,
+   "specificity_previous": 0.7878787878787878,
+   "balanced_accuracy_previous": 0.6272727272727272,
+   "pass_flagged_previous_%": 21.21212121212121,
+   "pass_flagged_%": 21.21212121212121
   },
   "straight_back": {
    "feature": "trunk_max",
@@ -53,7 +71,16 @@
    "threshold_offline": 10.587755969567802,
    "ci_low": 6.94697128440194,
    "ci_high": 23.94114512856043,
-   "separation": 0.6023715415019762
+   "separation": 0.6023715415019762,
+   "rule": "conservative_ci_end",
+   "threshold_previous": 23.94114512856043,
+   "ci_low_previous": 6.94697128440194,
+   "ci_high_previous": 23.94114512856043,
+   "sensitivity_previous": 0.2608695652173913,
+   "specificity_previous": 0.9636363636363636,
+   "balanced_accuracy_previous": 0.6122529644268775,
+   "pass_flagged_previous_%": 3.6363636363636362,
+   "pass_flagged_%": 3.6363636363636362
   }
  },
  "online_minus_offline": {

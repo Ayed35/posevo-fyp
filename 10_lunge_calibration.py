@@ -16,7 +16,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from alex_utils import load_reps, rep_landmarks
-from calibration import best_threshold, evaluate_threshold
+from calibration import (PASS_PCT, best_threshold, bootstrap_pass_ci, evaluate_threshold, flagged_pct,
+                         pass_threshold)
 from config import OUTPUT_DIR
 from features import knee_height, lunge_legs, trunk_lean
 from rep_features import MIN_MEASURED, lunge_rep_values  # shared with the live engine
@@ -37,6 +38,8 @@ CRITERIA = {
 # mild cue with a conservative threshold: the end of the 95% CI that reduces false alerts
 # (straight back: decision 21, as the squat; back knee: decision 24, AUC 0.67 < 0.7)
 USE_CI_EDGE = {"straight_back", "back_knee_low"}
+# Decision 34: front knee (separation >= 0.7) uses the specificity-first rule (calibration.pass_threshold)
+PASS_RULE = {"front_knee_90"}
 FEATURES = ["front_knee_min", "back_knee_min", "back_knee_angle_min", "trunk_max"]
 
 
@@ -101,6 +104,7 @@ print(f"Train reps: {len(train)} from {train['Num Video Lateral'].nunique()} vid
 df.to_csv(OUTPUT_DIR / "lunge_rep_features.csv", index=False)
 
 rng = np.random.default_rng(42)
+pass_rng = np.random.default_rng(34)   # decision 34 CIs; separate so the previous CIs stay reproducible
 rows = []
 for c, (_, feat, meaning) in CRITERIA.items():
     on = best_threshold(used[f"{feat}_online"], used[c] == 0)
@@ -108,9 +112,21 @@ for c, (_, feat, meaning) in CRITERIA.items():
     lo, hi = bootstrap_ci(used, f"{feat}_online", c, rng)
     rec = {"criterion": c, "feature": feat, "meaning": meaning, **on, "best_threshold": on["threshold"],
            "threshold_offline": off["threshold"], "ci_low": lo, "ci_high": hi, "separation": max(on["auc"], 1 - on["auc"])}
+    x, passed = used[f"{feat}_online"], used[c] == 1
+    rec["rule"] = "balanced_accuracy"
     if c in USE_CI_EDGE:
         rec["threshold"] = hi if on["fail_if"] == "above" else lo
-        rec.update(evaluate_threshold(used[f"{feat}_online"], used[c] == 0, rec["threshold"], on["fail_if"]))
+        rec.update(evaluate_threshold(x, used[c] == 0, rec["threshold"], on["fail_if"]))
+        rec["rule"] = "conservative_ci_end"
+    for col in ("threshold", "ci_low", "ci_high", "sensitivity", "specificity", "balanced_accuracy"):
+        rec[f"{col}_previous"] = rec[col]
+    rec["pass_flagged_previous_%"] = flagged_pct(x[passed], rec["threshold"], on["fail_if"])
+    if c in PASS_RULE:     # decision 34: specificity first (mild cues keep decision 24)
+        rec["threshold"] = pass_threshold(x, passed, on["fail_if"])
+        rec["ci_low"], rec["ci_high"] = bootstrap_pass_ci(used, f"{feat}_online", c, on["fail_if"], pass_rng)
+        rec.update(evaluate_threshold(x, used[c] == 0, rec["threshold"], on["fail_if"]))
+        rec["rule"] = f"pass_p{PASS_PCT}"
+    rec["pass_flagged_%"] = flagged_pct(x[passed], rec["threshold"], on["fail_if"])
     rows.append(rec)
 thr = pd.DataFrame(rows).set_index("criterion")
 thr.reset_index().to_csv(OUTPUT_DIR / "lunge_thresholds.csv", index=False)
@@ -119,6 +135,12 @@ for c, o in thr.iterrows():
     print(f"  {c:15s} {o.feature:15s} fail if {o.fail_if} {o.threshold:7.2f} [{o.threshold_offline:7.2f}] "
           f"(best {o.best_threshold:.2f}) CI [{o.ci_low:.2f}, {o.ci_high:.2f}] sep {o.separation:.2f} sens {o.sensitivity:.2f} "
           f"spec {o.specificity:.2f} bal {o.balanced_accuracy:.2f} fail/pass {o.n_fail}/{o.n_pass}")
+
+print("\nDecision 34: rule, % of trainer-PASSED reps flagged and sensitivity, previous -> final")
+for c, o in thr.iterrows():
+    print(f"  {c:15s} {o.rule:20s} thr {o.threshold_previous:7.3f} -> {o.threshold:7.3f}  pass flagged "
+          f"{o['pass_flagged_previous_%']:5.1f}% -> {o['pass_flagged_%']:5.1f}%  sens {o.sensitivity_previous:.2f} -> "
+          f"{o.sensitivity:.2f}  CI [{o.ci_low:.3f}, {o.ci_high:.3f}]")
 
 auc_matrix = pd.DataFrame({c: {f: best_threshold(used[f"{f}_online"], used[c] == 0)["auc"] for f in FEATURES}
                            for c in CRITERIA}).round(2)

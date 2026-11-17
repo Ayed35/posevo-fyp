@@ -17,7 +17,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from alex_utils import load_reps, rep_landmarks
-from calibration import best_threshold, evaluate_threshold
+from calibration import (PASS_PCT, best_threshold, bootstrap_pass_ci, evaluate_threshold, flagged_pct,
+                         pass_threshold)
 from config import OUTPUT_DIR
 from exercise_config import EXERCISES
 from features import facing, heel_lift, hip_back, hip_depth, trunk_lean
@@ -57,6 +58,9 @@ ALTERNATIVES = {"hips_below_knees": "depth_max", "feet_flat": "back_at_bottom"}
 # criteria whose live threshold is moved to the upper end of the 95% CI to reduce false alerts
 # (weak proxy, decision 14)
 USE_CI_EDGE = {"forward_trunk_lean"}
+# Decision 34: checks with separation >= 0.7 use the specificity-first rule (calibration.pass_threshold)
+PASS_RULE = {"hips_below_knees", "hips_backwards", "feet_flat", "hips_knees_together"}
+MILD_MAX_FALSE = 20   # % of passed reps; a conservative mild cue above this also gets the pass rule
 FEATURES = ["knee_min", "hip_min", "depth_max", "back_at_bottom", "trunk_max", "heel_range", "sync_max"]
 
 
@@ -147,6 +151,32 @@ for c in USE_CI_EDGE:
     online.loc[c, "threshold"] = edge
     for k, v in evaluate_threshold(used[f"{o.feature}_online"], used[c] == 0, edge, o.fail_if).items():
         online.loc[c, k] = v
+# Decision 34 (specificity first): the threshold lets through PASS_PCT % of the trainer-PASSED train reps,
+# for every check with separation >= 0.7 (decision 24 still gives the AUC < 0.7 checks their conservative
+# CI end + advice). A conservative mild cue also gets this rule if it flags more than MILD_MAX_FALSE % of
+# passed reps. The previous threshold and CI are kept as *_previous for the comparison in the report.
+online["rule"] = ["conservative_ci_end" if c in USE_CI_EDGE else "balanced_accuracy" for c in online.index]
+for col in ("threshold", "ci_low", "ci_high", "sensitivity", "specificity", "balanced_accuracy"):
+    online[f"{col}_previous"] = online[col]
+pass_rng = np.random.default_rng(34)       # separate generator: the previous CIs stay reproducible
+for c, (_, feat, _) in CRITERIA.items():
+    o = online.loc[c]
+    x, passed = used[f"{feat}_online"], used[c] == 1
+    online.loc[c, "pass_flagged_previous_%"] = flagged_pct(x[passed], o.threshold, o.fail_if)
+    if c in PASS_RULE or (c in USE_CI_EDGE and online.loc[c, "pass_flagged_previous_%"] > MILD_MAX_FALSE):
+        thr = pass_threshold(x, passed, o.fail_if)
+        online.loc[c, ["ci_low", "ci_high"]] = bootstrap_pass_ci(used, f"{feat}_online", c, o.fail_if, pass_rng)
+        online.loc[c, "threshold"] = thr
+        online.loc[c, "rule"] = f"pass_p{PASS_PCT}"
+        for k, v in evaluate_threshold(x, used[c] == 0, thr, o.fail_if).items():
+            online.loc[c, k] = v
+    online.loc[c, "pass_flagged_%"] = flagged_pct(x[passed], online.loc[c, "threshold"], o.fail_if)
+print(f"\nDecision 34: rule per check, % of trainer-PASSED reps flagged and sensitivity, previous -> final")
+for c in CRITERIA:
+    o = online.loc[c]
+    print(f"  {c:20s} {o.rule:20s} thr {o.threshold_previous:7.3f} -> {o.threshold:7.3f}  "
+          f"pass flagged {o['pass_flagged_previous_%']:5.1f}% -> {o['pass_flagged_%']:5.1f}%  "
+          f"sens {o.sensitivity_previous:.2f} -> {o.sensitivity:.2f}  CI [{o.ci_low:.3f}, {o.ci_high:.3f}]")
 print("\nThresholds (online = live filter; offline best threshold in brackets)")
 for c in CRITERIA:
     o, f = online.loc[c], offline.loc[c]
