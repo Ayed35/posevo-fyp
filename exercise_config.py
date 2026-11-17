@@ -13,7 +13,8 @@ plank_knee_min: push-up only: a rep counts only if the knees are straight (knee 
   with slightly bent knees (004 bad, knee 145-163 deg) must still count; kneeling is 45-90 deg.
 min_valid_pct: per-video quality cut-off (% frames with a valid angle, 02_video_quality.py);
   Mendeley videos below it are not used. Justification in REPORT_NOTES.md (2026-11-08).
-Lunge and deadlift are added when their sprint starts."""
+lunge: front-knee angle with the squat thresholds, NOT calibrated (decision 33): ALEX-GYM-1 has
+  sampled frames, not continuous video; checked on Ayed's own side-view video (not a dataset)."""
 
 EXERCISES = {
     "squat": {"view": "side", "joints": ("hip", "knee", "ankle"), "lowest": "ankle", "bone_tol": 0.30, "min_valid_pct": 80,
@@ -23,6 +24,9 @@ EXERCISES = {
                 "min_valid_pct": 50, "rep_signal": "shoulder_height", "rep_down": 0.80,
                 "rep_up": 0.90, "rep_amplitude": 0.10,
                 "plank_knee_min": 130},
+    # lunge counter (decision 33): front knee = the knee higher in the image (features.lunge_legs)
+    "lunge": {"view": "side", "joints": ("hip", "knee", "ankle"), "lowest": "ankle", "bone_tol": 0.30,
+              "rep_signal": "front_knee", "rep_down": 130, "rep_up": 150, "rep_amplitude": 20},
     # deadlift: one rep = bottom -> standing -> bottom, counted on hip flexion (180 - hip angle);
     # bone_tol/rep thresholds are initial values, checked in 11_deadlift_calibration.py (1 rep per video)
     "deadlift": {"view": "side", "joints": ("shoulder", "hip", "knee"), "lowest": None, "bone_tol": 0.30,

@@ -51,18 +51,59 @@ GOOD_REP = "Good rep"
 
 SETUP = {
     "body_not_in_frame": "Step back until your whole body is visible",
+    "one_person": "Only one person in view, please",
     "turn_side": "Turn sideways to the camera",
     "face_camera": "Face the camera",
+    "start_standing": "Stand tall to start",
+    "start_plank": "Get into the plank, arms straight",
     "hold_still": "Hold still for the body check",
     "ready": "Ready. Start when you like",
 }
 
-CAMERA_PLACEMENT = {
-    "squat": "Place the camera at hip height, to your side, about 3 m away",
-    "push_up": "Place the camera at floor level, to your side, about 2 m away",
-    "lunge": "Place the camera at hip height, to your side, about 3 m away",
+# Body check items on the setup screen (decision 9), in display order
+BODY_CHECKS = {
+    "in_frame": "Whole body in frame",
+    "one_person": "One person only",
+    "orientation_side": "Side-on to camera",
+    "orientation_front": "Facing the camera",
+    "start_pose": "Start position",
+    "measuring": "Measuring proportions",
 }
 
+# Camera placement steps per exercise (decision 2: side view, shoulder press = front view)
+CAMERA_PLACEMENT = {
+    "squat": ["Stand side-on to the camera.", "Laptop about 2-3 m away, camera at hip height.",
+              "Head to feet in view, nobody else behind you."],
+    "push_up": ["Place the camera at floor level, to your side.", "About 2 m away, your whole body in view.",
+                "Get into the plank, arms straight, and hold still."],
+    "lunge": ["Stand side-on to the camera.", "Laptop about 3 m away, camera at hip height.",
+              "Leave room in front of you for the step."],
+    "deadlift": ["Stand side-on to the camera.", "Laptop about 3 m away, camera at hip height.",
+                 "Conventional stance, bar or weights in view."],
+    "shoulder": ["Face the camera.", "Laptop about 2 m away, camera at chest height.",
+                 "Head to feet in view, both arms visible."],
+}
+
+EXERCISE_NAMES = {"squat": "Squat", "push_up": "Push-up", "lunge": "Lunge", "deadlift": "Deadlift",
+                  "shoulder": "Shoulder press"}
+
+# Short names of the form checks for the side panel and the summary
+CHECK_LABELS = {
+    "squat": {"hips_below_knees": "Depth", "hips_backwards": "Hips back", "forward_trunk_lean": "Trunk lean",
+              "feet_flat": "Heels down", "hips_knees_together": "Hips and knees together"},
+    "push_up": {"sagging": "Hips not sagging", "piking": "Hips not piking", "not_deep_enough": "Depth",
+                "incomplete_lockout": "Arms straight at the top"},
+    "lunge": {"front_knee_90": "Front knee depth", "back_knee_low": "Back knee height", "straight_back": "Chest up"},
+    "deadlift": {"early_hip_elevation": "Hips and chest together", "excessive_trunk_flexion": "Back flat",
+                 "overextension": "No lean back at the top"},
+    "shoulder": {"incomplete_lockout": "Full lockout", "not_low_enough": "Depth", "asymmetry": "Arms level"},
+}
+
+# Label of the joint angle drawn on the camera frame
+JOINT_LABELS = {"knee": "Knee", "elbow": "Elbow", "hip": "Hip"}
+
+SEVERITY_LABELS = {"warning": "Correction", "advice": "Advice", "good": "Clean"}
+STATUS_LABELS = {"ok": "Good", "waiting": "Waiting"}
 
 def correction(exercise, criterion):
     """Text of the correction for one failed criterion."""
