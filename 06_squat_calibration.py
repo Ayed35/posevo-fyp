@@ -17,18 +17,20 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from alex_utils import load_reps, rep_landmarks
-from calibration import best_threshold, evaluate_threshold, replay
+from calibration import best_threshold, evaluate_threshold
 from config import OUTPUT_DIR
 from exercise_config import EXERCISES
 from features import facing, heel_lift, hip_back, hip_depth, trunk_lean
 from pose_utils import best_side
+from rep_features import MIN_MEASURED, squat_rep_features
 from signal_utils import check_angle, reference_lengths
 
 # The 16 frames of a rep are samples with no stated time step. DT = 0.15 s makes 16 frames
 # 2.4 s, about one squat; DT_SENSITIVITY checks how much the live-filter thresholds depend on it.
 DT = 0.15
 DT_SENSITIVITY = (0.10, 0.15, 0.25)
-MIN_MEASURED = 8  # a rep is used only if at least 8 of its 16 frames have a valid knee angle
+# MIN_MEASURED (rep_features.py): a rep is used only if >= 8 of its 16 frames have a valid knee angle.
+# Rep features: rep_features.squat_rep_features, shared with the live engine (same code).
 KNEE = ("hip", "knee", "ankle")
 HIP = ("shoulder", "hip", "knee")
 CFG = EXERCISES["squat"]
@@ -58,24 +60,6 @@ USE_CI_EDGE = {"forward_trunk_lean"}
 FEATURES = ["knee_min", "hip_min", "depth_max", "back_at_bottom", "trunk_max", "heel_range", "sync_max"]
 
 
-def sync(knee, hip, min_range=10):
-    """Max difference between knee and hip 'progress' (0 = start of the rep, 1 = deepest) up to the
-    deepest knee frame; NaN if either joint moves less than min_range degrees or too few frames."""
-    both = ~np.isnan(knee) & ~np.isnan(hip)
-    if both.sum() < 4:
-        return np.nan
-    bottom = int(np.nanargmin(knee))
-    k, h = knee[: bottom + 1], hip[: bottom + 1]
-    m = ~np.isnan(k) & ~np.isnan(h)
-    if m.sum() < 3:
-        return np.nan
-    k, h = k[m], h[m]
-    if k[0] - k.min() < min_range or h[0] - h.min() < min_range:
-        return np.nan
-    pk, ph = (k[0] - k) / (k[0] - k.min()), (h[0] - h) / (h[0] - h.min())
-    return float(np.max(np.abs(pk - ph)))
-
-
 def frame_series(frames, side, knee_ref, hip_ref, face):
     """Per-frame raw features for one rep (NaN where the frame fails the checks)."""
     n = len(frames)
@@ -97,27 +81,6 @@ def frame_series(frames, side, knee_ref, hip_ref, face):
     return s
 
 
-def rep_features(s, dt):
-    """Rep features for the offline and online versions: {'offline': {...}, 'online': {...}}."""
-    out = {}
-    replayed = {k: replay(v, dt, clip=(0, 180) if k in ("knee", "hip", "trunk") else None) for k, v in s.items()}
-    for j, version in enumerate(("offline", "online")):
-        r = {k: v[j] for k, v in replayed.items()}
-        knee = r["knee"]
-        bottom = int(np.nanargmin(knee))
-        out[version] = {
-            "knee_min": np.nanmin(knee),
-            "hip_min": np.nanmin(r["hip"]) if np.any(~np.isnan(r["hip"])) else np.nan,
-            "depth_max": np.nanmax(r["depth"]),
-            "back_at_bottom": r["back"][bottom],
-            "trunk_max": np.nanmax(r["trunk"]) if np.any(~np.isnan(r["trunk"])) else np.nan,
-            "heel_range": (np.nanmax(r["heel"]) - np.nanmin(r["heel"]))
-            if np.sum(~np.isnan(r["heel"])) >= 2 else np.nan,
-            "sync_max": sync(knee, r["hip"]),
-        }
-    return out
-
-
 def compute(reps, frames_by_row, dt):
     rows = []
     for video, group in reps.groupby("Num Video Lateral"):
@@ -133,7 +96,7 @@ def compute(reps, frames_by_row, dt):
                    "n_measured": n_measured}
             row.update({name: int(group.loc[r, col]) for name, (col, _, _) in CRITERIA.items()})
             if n_measured >= MIN_MEASURED:
-                for version, feats in rep_features(s, dt).items():
+                for version, feats in squat_rep_features(s, dt).items():
                     row.update({f"{k}_{version}": v for k, v in feats.items()})
             rows.append(row)
     return pd.DataFrame(rows)

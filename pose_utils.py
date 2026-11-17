@@ -37,9 +37,10 @@ def make_landmarker(mode=vision.RunningMode.VIDEO):
     return vision.PoseLandmarker.create_from_options(options)
 
 
-def extract_video_landmarks(video_path):
+def extract_video_landmarks(video_path, names=None):
     """Return (fps, frames) where frames is a list of per-frame dicts:
-    {name: (x_px, y_px, visibility)} or None when no person was detected."""
+    {name: (x_px, y_px, visibility)} or None when no person was detected. names: landmark set (default LM)."""
+    names = names or LM
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise FileNotFoundError(f"Cannot open video: {video_path}")
@@ -58,7 +59,7 @@ def extract_video_landmarks(video_path):
             if result.pose_landmarks:
                 lms = result.pose_landmarks[0]
                 # pixel coordinates so angles are not distorted by the frame's aspect ratio
-                frames.append({n: (lms[k].x * w, lms[k].y * h, lms[k].visibility) for n, k in LM.items()})
+                frames.append({n: (lms[k].x * w, lms[k].y * h, lms[k].visibility) for n, k in names.items()})
             else:
                 frames.append(None)
             i += 1
@@ -66,23 +67,25 @@ def extract_video_landmarks(video_path):
     return fps, frames
 
 
-def load_landmarks(video_path):
+def load_landmarks(video_path, feet=False):
     """Same output as extract_video_landmarks, cached in outputs/landmark_cache/ so each video
-    goes through MediaPipe only once. Delete the cache folder if LM or the model changes."""
+    goes through MediaPipe only once. Delete the cache folder if LM or the model changes.
+    feet=True also extracts heel and toe (LM_FEET), cached in a separate '__feet' file."""
+    names_map = {**LM, **LM_FEET} if feet else LM
     video_path = Path(video_path)
     try:
         key = "__".join(video_path.relative_to(DATASET_DIR).with_suffix("").parts)
     except ValueError:
         key = video_path.stem
-    cache = OUTPUT_DIR / "landmark_cache" / f"{key}.npz"
-    names = list(LM)
+    cache = OUTPUT_DIR / "landmark_cache" / f"{key}{'__feet' if feet else ''}.npz"
+    names = list(names_map)
     if cache.exists():
         data = np.load(cache)
         arr, fps = data["landmarks"], float(data["fps"])
         frames = [None if np.isnan(row[0, 0]) else {n: tuple(row[j]) for j, n in enumerate(names)}
                   for row in arr]
         return fps, frames
-    fps, frames = extract_video_landmarks(video_path)
+    fps, frames = extract_video_landmarks(video_path, names_map)
     arr = np.full((len(frames), len(names), 3), np.nan)
     for i, f in enumerate(frames):
         if f:

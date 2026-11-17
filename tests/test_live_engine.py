@@ -205,15 +205,27 @@ def test_too_shallow_movement_is_reported_not_counted():
     assert any(e.kind == "incomplete" and e.text == "Go lower" for e in events)
 
 
-def test_heel_lift_fires_during_the_rep():
-    """Running check: heels up at the bottom -> 'Keep your heels down' BEFORE the rep is counted."""
+def test_heel_lift_flagged_at_rep_end():
+    """Squat checks run at the rep end on 16 resampled frames (ALEX method): heels up at the bottom ->
+    'Keep your heels down' for that rep."""
     eng = ready_engine()
     knees = wave(1, low=60)
     bottom = int(np.argmin(knees))
     frames = [side_frame(k, heel_lift=25 if abs(i - bottom) < 15 else 0) for i, k in enumerate(knees)]
+    events = run(eng, frames)
+    assert eng.counter.count == 1 and "feet_flat" in eng.rep_failed[0]
+    assert any(e.criterion in eng.rep_failed[0] for e in events)
+
+
+def test_heel_lift_dense_mode_fired_during_the_rep():
+    """sparse=False (first version, kept for the comparison): the running check fired before the rep ended."""
+    eng = LiveEngine("squat", FPS, sparse=False)
+    eng.use_offline_references([side_frame()])
+    knees = wave(1, low=60)
+    bottom = int(np.argmin(knees))
     count_at_event = None
-    for f in frames:
-        for e in eng.update(f, W, H).events:
+    for i, k in enumerate(knees):
+        for e in eng.update(side_frame(k, heel_lift=25 if abs(i - bottom) < 15 else 0), W, H).events:
             if e.criterion == "feet_flat":
                 count_at_event = eng.counter.count
     assert count_at_event == 0 and eng.counter.count == 1
@@ -278,9 +290,10 @@ def test_lunge_counter_uses_front_knee():
     assert EXERCISES["lunge"]["rep_down"] == 130 and EXERCISES["lunge"]["rep_up"] == 150
     eng = LiveEngine("lunge", FPS)
     eng.use_offline_references([lunge_frame(170), lunge_frame(90)])
-    events = run(eng, [lunge_frame(k) for k in wave(3, low=70, high=172)])
+    events = run(eng, [lunge_frame(k) for k in wave(3, low=50, high=172)])
     assert eng.counter.count == 3
-    assert any(e.criterion == "front_knee_90" and e.text == "Don't sink too low" for e in events)
+    assert all("front_knee_90" in failed for failed in eng.rep_failed)
+    assert events and all(e.text in [t for t, _ in fm.CORRECTIONS["lunge"].values()] + [fm.GOOD_REP] for e in events)
 
 
 # ---------------------------------------------------------------- replay of recorded TRAIN videos
@@ -357,3 +370,43 @@ def test_replay_push_up_021_bad_says_straighten_your_arms():
     eng, events = replay("push_up", frames, fps)
     alerts = [e for e in events if e.text == "Straighten your arms"]
     assert eng.counter.count == 0 and len(alerts) >= 10
+
+
+# ---------------------------------------------------------------- domain shift: 16 samples per rep
+
+def _jitter_rep(fps, seed):
+    """One squat with 1.5 px landmark jitter at this frame rate: (sparse heel_range, dense heel_range)."""
+    rng = np.random.default_rng(seed)
+    frames = [{n: (x + rng.normal(0, 1.5), y + rng.normal(0, 1.5), v) for n, (x, y, v) in side_frame(k).items()}
+              for k in wave(1, low=60, fps=fps)]
+    eng = LiveEngine("squat", fps)
+    eng.use_offline_references([side_frame()])
+    run(eng, frames)
+    rep = eng.counter.reps[0]
+    heel = eng.get("heel", 0, rep.end)
+    return eng.an.rep_features(eng.get, rep, 0)["heel_range"], np.nanmax(heel) - np.nanmin(heel)
+
+
+def test_sparse_rep_features_do_not_grow_with_frames_per_rep():
+    """REPORT_NOTES 2026-11-18: a range over every frame grows with the number of frames (jitter); the
+    16-sample features, like the ALEX calibration, stay the same at 15 and 90 fps."""
+    low = np.mean([_jitter_rep(15, s) for s in range(20)], axis=0)
+    high = np.mean([_jitter_rep(90, s) for s in range(20)], axis=0)
+    assert high[1] - low[1] > 0.8              # dense: grows
+    assert abs(high[0] - low[0]) < 0.5         # sparse: stable
+
+
+def test_resample_rep_takes_16_evenly_spaced_frames_with_both_ends():
+    from rep_features import resample_rep
+    x = np.arange(100, dtype=float)
+    s = resample_rep({"x": x}, 0, 99)["x"]
+    assert len(s) == 16 and s[0] == 0 and s[-1] == 99 and np.all(np.diff(s) >= 6)
+
+
+def test_calibration_and_live_engine_use_the_same_rep_feature_code():
+    import live_engine
+    import rep_features
+    for script, name in (("06_squat_calibration.py", "squat_rep_features"), ("10_lunge_calibration.py", "lunge_rep_values")):
+        src = (ROOT / script).read_text()
+        assert f"from rep_features import MIN_MEASURED, {name}" in src and f"def {name}" not in src
+        assert getattr(live_engine, name) is getattr(rep_features, name)

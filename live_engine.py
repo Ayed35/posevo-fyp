@@ -39,6 +39,7 @@ from features import (facing, facing_from_knees, heel_lift, hip_back, hip_bend, 
                       lunge_legs, shoulder_height, straight_arm_length, trunk_lean, trunk_lean_signed, visible)
 from pose_utils import best_side
 from rep_counter import RepCounter
+from rep_features import DT, MIN_MEASURED, lunge_rep_values, resample_rep, squat_rep_features
 from signal_utils import VIS_THRESHOLD, OnlineAngleFilter, bone_lengths, check_angle, reference_lengths
 
 KNEE = ("hip", "knee", "ankle")
@@ -56,6 +57,7 @@ STAND_KNEE_MIN = 150      # start position "standing": knee angle above this ...
 STAND_TRUNK_MAX = 30      # ... and trunk within this many degrees of vertical
 PLANK_BODY_MAX = 40       # push-up start: shoulder-ankle line within this many degrees of horizontal
 PLANK_ELBOW_MIN = 140     # ... with the arms straight
+STAND_TOL = 5            # ALEX-style rep window starts at the last frame within this many deg of standing
 
 THRESHOLD_FILES = {"squat": "squat", "push_up": "push_up", "lunge": "lunge", "deadlift": "deadlift",
                    "shoulder": "shoulder"}
@@ -160,11 +162,31 @@ class Analysis:
     eval_delay_s = 0.0    # wait this long after a rep ends before its checks (window needs later frames)
     angle_joint = None
 
-    def __init__(self, exercise, thresholds):
+    def __init__(self, exercise, thresholds, sparse=True):
         self.exercise = exercise
         self.cfg = EXERCISES[exercise]
         self.thr = thresholds
         self.refs = None
+        self.sparse = sparse
+
+    def sparse_samples(self, get, rep, seg_start, keys):
+        """ALEX-style rep (squat, lunge; decision 6 + REPORT_NOTES 2026-11-18 domain shift): the RAW values of
+        N_SAMPLES evenly spaced frames from the start of the descent (last frame still within STAND_TOL deg of
+        the standing value before the counter's rep start) to the counter's rep end. None if the main angle
+        is measured in fewer than MIN_MEASURED samples (as in calibration)."""
+        lead = get(self.counter_key, seg_start, rep.start)
+        start = seg_start
+        if np.any(~np.isnan(lead)):
+            standing = np.nanmax(lead)
+            start = seg_start + int(np.flatnonzero(lead >= standing - STAND_TOL)[-1])
+        series = {k: get(k, start, rep.end, measured=False) for k in keys}
+        n = len(series[self.counter_key])
+        if n < 2:
+            return None
+        samples = resample_rep(series, 0, n - 1)
+        if np.sum(~np.isnan(samples[self.counter_key])) < MIN_MEASURED:
+            return None
+        return samples
 
     # references
     def measure_refs(self, frames):
@@ -211,8 +233,15 @@ def _side_refs(frames, side, joint_sets):
 
 
 class SquatAnalysis(Analysis):
+    """Calibrated on ALEX-GYM-1 (06): with sparse=True (default) every check runs at the rep end on 16
+    resampled frames through rep_features.squat_rep_features, the same function as the calibration.
+    sparse=False = the first version (every frame, running checks); kept only to reproduce the comparison."""
     counter_key = "knee"
-    running = ("forward_trunk_lean", "feet_flat")
+    KEYS = ("knee", "hip", "depth", "back", "trunk", "heel")
+
+    @property
+    def running(self):
+        return () if self.sparse else ("forward_trunk_lean", "feet_flat")
 
     def offline_refs(self, frames):
         side = best_side(frames, KNEE)
@@ -256,7 +285,22 @@ class SquatAnalysis(Analysis):
             out.append("feet_flat")
         return out
 
+    def rep_features(self, get, rep, seg_start):
+        """Calibration features of this rep (sparse mode), or None if too few measured samples."""
+        samples = self.sparse_samples(get, rep, seg_start, self.KEYS)
+        self.last_features = None if samples is None else \
+            squat_rep_features(samples, DT, versions=("online",))["online"]
+        return self.last_features
+
     def rep_checks(self, get, rep, seg_start, fps):
+        if self.sparse:
+            f = self.rep_features(get, rep, seg_start)
+            if f is None:
+                return []
+            feature = {"hips_below_knees": "knee_min", "hips_backwards": "back_at_bottom",
+                       "forward_trunk_lean": "trunk_max", "feet_flat": "heel_range",
+                       "hips_knees_together": "sync_max"}
+            return [c for c, k in feature.items() if fails(f[k], self.thr[c])]
         a, b = seg_start, rep.end
         knee, hip = get("knee", a, b), get("hip", a, b)
         out = []
@@ -365,7 +409,11 @@ class PushUpAnalysis(Analysis):
 class LungeAnalysis(Analysis):
     """As 10_lunge_calibration: front / back leg per frame by knee height (features.lunge_legs)."""
     counter_key = "front_knee"
-    running = ("front_knee_90", "back_knee_low", "straight_back")
+    KEYS = ("front_knee", "back_knee", "back_height", "trunk")
+
+    @property
+    def running(self):
+        return () if self.sparse else ("front_knee_90", "back_knee_low", "straight_back")
 
     def offline_refs(self, frames):
         refs = {s: reference_lengths(frames, s, KNEE) for s in ("l", "r")}
@@ -382,13 +430,14 @@ class LungeAnalysis(Analysis):
         return refs
 
     def raw(self, f):
-        out = dict.fromkeys(("front_knee", "back_height", "trunk"))
+        out = dict.fromkeys(self.KEYS)
         if f is None:
             return out
         r, tol = self.refs, self.cfg["bone_tol"]
         front, back = lunge_legs(f)
         out["front_knee"] = check_angle(f, front, KNEE, r[front], "ankle", bone_tol=tol)[0]
-        if check_angle(f, back, KNEE, r[back], None, bone_tol=tol)[0] is not None:
+        out["back_knee"] = check_angle(f, back, KNEE, r[back], None, bone_tol=tol)[0]
+        if out["back_knee"] is not None:
             out["back_height"] = knee_height(f, back, r[back][1])
         if check_angle(f, front, HIP, r[f"hip_{front}"], None, bone_tol=tol)[0] is not None:
             out["trunk"] = trunk_lean(f, front)
@@ -412,7 +461,14 @@ class LungeAnalysis(Analysis):
         return out
 
     def rep_checks(self, get, rep, seg_start, fps):
-        return self.running_checks(get, seg_start, rep.end)
+        if not self.sparse:
+            return self.running_checks(get, seg_start, rep.end)
+        samples = self.sparse_samples(get, rep, seg_start, self.KEYS)
+        if samples is None:
+            return []
+        f = lunge_rep_values(samples, DT, versions=("online",))["online"]
+        feature = {"front_knee_90": "front_knee_min", "back_knee_low": "back_knee_min", "straight_back": "trunk_max"}
+        return [c for c, k in feature.items() if fails(f[k], self.thr[c])]
 
 
 class DeadliftAnalysis(Analysis):
@@ -628,12 +684,13 @@ def check_hint(exercise, items):
 # ---------------------------------------------------------------- engine
 
 class LiveEngine:
-    def __init__(self, exercise, fps=30.0, sensitivity="standard", thresholds=None):
+    def __init__(self, exercise, fps=30.0, sensitivity="standard", thresholds=None, sparse=True):
+        """sparse: squat and lunge checks on 16 resampled frames per rep, as the ALEX calibration (default)."""
         self.exercise = exercise
         self.cfg = EXERCISES[exercise]
         self.fps = float(fps)
         self.thr = thresholds or load_thresholds(exercise, sensitivity)
-        self.an = ANALYSES[exercise](exercise, self.thr)
+        self.an = ANALYSES[exercise](exercise, self.thr, sparse)
         self.phase = "check"
         self._check_frames = []
         self._check_needed = max(1, int(round(CHECK_HOLD_S * self.fps)))

@@ -16,13 +16,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from alex_utils import load_reps, rep_landmarks
-from calibration import best_threshold, evaluate_threshold, replay
+from calibration import best_threshold, evaluate_threshold
 from config import OUTPUT_DIR
 from features import knee_height, lunge_legs, trunk_lean
+from rep_features import MIN_MEASURED, lunge_rep_values  # shared with the live engine
 from signal_utils import check_angle, reference_lengths
 
 DT = 0.15            # assumed time step between the 16 frames (as for the squat)
-MIN_MEASURED = 8     # front knee angle measured in >= 8 of 16 frames
 N_BOOT = 1000
 KNEE = ("hip", "knee", "ankle")
 HIP = ("shoulder", "hip", "knee")
@@ -61,19 +61,6 @@ def frame_series(frames, refs):
     return s
 
 
-def rep_values(s, dt):
-    out = {}
-    clips = {"front_knee": (0, 180), "back_knee": (0, 180), "trunk": (0, 180), "back_height": None}
-    replayed = {k: replay(v, dt, clip=clips[k]) for k, v in s.items()}
-    for j, version in enumerate(("offline", "online")):
-        r = {k: v[j] for k, v in replayed.items()}
-        nanmin = lambda x: np.nanmin(x) if np.any(~np.isnan(x)) else np.nan  # noqa: E731
-        out[version] = {"front_knee_min": nanmin(r["front_knee"]), "back_knee_min": nanmin(r["back_height"]),
-                        "back_knee_angle_min": nanmin(r["back_knee"]),
-                        "trunk_max": np.nanmax(r["trunk"]) if np.any(~np.isnan(r["trunk"])) else np.nan}
-    return out
-
-
 def compute(reps, frames_by_row, dt):
     rows = []
     for video, group in reps.groupby("Num Video Lateral"):
@@ -88,7 +75,7 @@ def compute(reps, frames_by_row, dt):
             s = frame_series(frames_by_row[r], refs)
             row["n_measured"] = int(np.sum(~np.isnan(s["front_knee"])))
             if row["n_measured"] >= MIN_MEASURED:
-                for version, vals in rep_values(s, dt).items():
+                for version, vals in lunge_rep_values(s, dt).items():
                     row.update({f"{k}_{version}": v for k, v in vals.items()})
             rows.append(row)
     return pd.DataFrame(rows)

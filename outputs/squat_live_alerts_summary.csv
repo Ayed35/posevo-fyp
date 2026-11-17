@@ -1,0 +1,5 @@
+quality,mode,videos,reps,hips_below_knees,hips_backwards,forward_trunk_lean,feet_flat,hips_knees_together
+bad,dense,13,163,77.9,62.6,12.3,55.2,45.4
+bad,sparse,13,163,73.6,59.5,16.0,60.7,44.8
+good,dense,13,145,80.7,49.0,17.2,42.1,48.3
+good,sparse,13,145,66.9,44.1,20.0,46.2,48.3

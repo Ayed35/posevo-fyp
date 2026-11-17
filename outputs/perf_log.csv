@@ -1,0 +1,2 @@
+timestamp,exercise,frames,mean_fps,proc_ms_mean,proc_ms_p50,proc_ms_p95,machine,cpu_count
+2026-11-18T01:39:42,squat,1819,28.2,34.6,32.4,60.4,Darwin 25.0.0 arm64,8
