@@ -13,10 +13,11 @@ import numpy as np
 from streamlit_webrtc import VideoProcessorBase
 
 import feedback_messages as fm
+from app_log import get_logger
 from live_engine import LiveEngine
 from live_pose import LivePose
 from overlay import draw_hud, draw_skeleton
-from perf_log import append_perf, perf_row
+from perf_log import append_diag, append_perf, perf_row
 
 BANNER_S = 2.5     # a feedback banner stays this long
 RTC_CONFIGURATION = {"iceServers": []}   # localhost only, no external STUN/TURN server (decision 31)
@@ -43,6 +44,8 @@ class PosevoProcessor(VideoProcessorBase):
         self.latency_ms = deque(maxlen=300)     # processing time per frame, recent (display)
         self.live_ms = []         # processing time of every frame of the set (live, not paused): perf_log
         self._logged = False
+        self.frame_errors = 0     # frames whose processing raised (logged; the stream keeps running)
+        self.log = get_logger()
         self.snapshot = {"phase": "check", "count": 0, "checks": {}, "hint": None, "fps": 0.0,
                          "check_state": {}, "rep_quality": [], "progress": 0.0}
 
@@ -67,10 +70,13 @@ class PosevoProcessor(VideoProcessorBase):
             live_ms = list(self.live_ms)
             log = s is not None and not self._logged
             self._logged = self._logged or log
-        if log:   # one row per set in outputs/perf_log.csv (numbers only)
+        if log:   # one row per set in outputs/perf_log.csv and outputs/live_diag.csv (numbers only)
             row = perf_row(self.exercise, live_ms, duration)
             append_perf(row)
             s["perf"] = row
+            with self.lock:
+                diag = self.engine.diagnostics()
+            append_diag(self.exercise, {**diag, "frame_errors": self.frame_errors})
         return s
 
     # ----- per frame (webrtc worker thread)
@@ -87,6 +93,19 @@ class PosevoProcessor(VideoProcessorBase):
             self.player.say(text)
 
     def recv(self, frame):
+        """Safety net: an exception here used to stop streamlit-webrtc's worker thread SILENTLY (its logger
+        has only a NullHandler): the video froze and the counter stopped. Now it is logged with the full
+        traceback (terminal + outputs/posevo_errors.log) and the next frame is processed normally."""
+        try:
+            return self._process(frame)
+        except Exception:
+            self.frame_errors += 1
+            if self.frame_errors <= 5 or self.frame_errors % 100 == 0:
+                self.log.exception("frame processing failed (%s, error %d); the stream keeps running",
+                                   self.exercise, self.frame_errors)
+            return frame
+
+    def _process(self, frame):
         t0 = time.perf_counter()
         img = np.ascontiguousarray(frame.to_ndarray(format="bgr24")[:, ::-1])   # mirror, like a mirror
         h, w = img.shape[:2]

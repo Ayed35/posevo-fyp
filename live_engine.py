@@ -27,7 +27,7 @@ counts compared with 07_rep_counter_test.py.
 """
 import json
 import math
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -38,6 +38,7 @@ from exercise_config import EXERCISES
 from features import (facing, facing_from_knees, heel_lift, hip_back, hip_bend, hip_depth, knee_height,
                       lunge_legs, shoulder_height, straight_arm_length, thigh_angle, trunk_lean, trunk_lean_signed, visible)
 from pose_utils import best_side
+from app_log import get_logger
 from rep_counter import RepCounter
 from rep_features import DT, MIN_MEASURED, lunge_rep_values, resample_rep, squat_rep_features
 from signal_utils import VIS_THRESHOLD, OnlineAngleFilter, bone_lengths, check_angle, reference_lengths
@@ -255,7 +256,7 @@ class SquatAnalysis(Analysis):
     def raw(self, f):
         r, side = self.refs, self.refs["side"]
         out = dict.fromkeys(self.KEYS)
-        knee = check_angle(f, side, KNEE, r[KNEE], self.cfg["lowest"], bone_tol=self.cfg["bone_tol"])[0]
+        knee, self.last_reason = check_angle(f, side, KNEE, r[KNEE], self.cfg["lowest"], bone_tol=self.cfg["bone_tol"])
         if knee is None:
             return out
         out["knee"] = knee
@@ -716,6 +717,11 @@ class LiveEngine:
         self.highlight_until = -1
         self.highlight = []
         self.last_event = None
+        # diagnostics (numbers only, live_diag.csv): why the counter angle was missing, failed evaluations
+        self.an.last_reason = None
+        self.reasons = Counter()      # per live frame: reason of the counter angle ('ok', 'bone_length', ...)
+        self.valid = []               # per live frame: counter angle measured (1) or not (0)
+        self.eval_errors = []         # (frame, rep number, error text) of rep evaluations that raised
 
     # ----- setup
 
@@ -796,15 +802,21 @@ class LiveEngine:
         rec["_frame"] = self.frame
         self.hist.append(rec)
         pose_ok = self.an.pose_ok(frame)
+        measured = raw.get(self.an.counter_key) is not None
+        self.valid.append(int(measured))
+        self.reasons["no_person" if frame is None else "ok" if measured else (self.an.last_reason or "not_measured")] += 1
         event = self.counter.update(held.get(self.an.counter_key), pose_ok)
         events = []
 
-        # running checks while a rep is in progress
+        # running checks while a rep is in progress (a failure here never stops the counter)
         if self.counter.state == "down" and self.an.running:
-            for crit in self.an.running_checks(self.get, self.seg_start, self.frame):
-                if crit not in self.fired:
-                    self.fired.add(crit)
-                    events.append(self._correction(crit, self.counter.count + 1))
+            try:
+                for crit in self.an.running_checks(self.get, self.seg_start, self.frame):
+                    if crit not in self.fired:
+                        self.fired.add(crit)
+                        events.append(self._correction(crit, self.counter.count + 1))
+            except Exception as exc:
+                self._eval_failed(exc, None, "running checks")
 
         if event == "rep":
             rep = self.counter.reps[-1]
@@ -824,7 +836,14 @@ class LiveEngine:
 
         for item in [p for p in self.pending if p[0] <= self.frame]:
             self.pending.remove(item)
-            events += self._evaluate(item)
+            try:
+                events += self._evaluate(item)
+            except Exception as exc:     # the evaluation never stops the counter: the rep stays counted
+                rep_no = item[2][3] if item[1] == "rep" else None
+                self._eval_failed(exc, rep_no, f"{item[1]} evaluation")
+                if item[1] == "rep" and len(self.rep_quality) < rep_no:
+                    self.rep_quality.append("unchecked")
+                    self.rep_failed.append([])
 
         res = FrameResult("live", self.counter.count, events)
         res.angle = self.an.angle(frame)
@@ -833,6 +852,11 @@ class LiveEngine:
         if self.frame <= self.highlight_until:
             res.highlight = self.highlight
         return res
+
+    def _eval_failed(self, exc, rep_no, what):
+        self.eval_errors.append((self.frame, rep_no, f"{type(exc).__name__}: {exc}"))
+        get_logger().error("%s failed (%s, frame %d, rep %s); counting continues", what, self.exercise,
+                           self.frame, rep_no, exc_info=exc)
 
     def _correction(self, crit, rep_no):
         text, severity = fm.CORRECTIONS[self.exercise][crit]
@@ -900,14 +924,27 @@ class LiveEngine:
         reps = self.counter.count
         # decision 35: a rep is CLEAN if it has no correction (warning); advice (tips) does not break it.
         # tip_reps = clean reps that had advice only; correction_reps = the others.
-        clean = sum(q != "warning" for q in self.rep_quality)
+        # unchecked = counted but its evaluation failed (logged): neither clean nor corrected.
+        clean = sum(q in ("good", "advice") for q in self.rep_quality)
         tips = sum(q == "advice" for q in self.rep_quality)
+        unchecked = sum(q == "unchecked" for q in self.rep_quality)
         return {"exercise": self.exercise, "reps": reps, "clean_reps": clean, "tip_reps": tips,
-                "correction_reps": reps - clean,
+                "correction_reps": reps - clean - unchecked, "unchecked_reps": unchecked,
                 "incomplete": self.incomplete_count,
                 "corrections": {c: n for c, n in self.corrections.items()},
                 "duration_s": duration_s if duration_s is not None else round((self.frame + 1) / self.fps, 1),
                 "rep_quality": list(self.rep_quality)}
+
+    def diagnostics(self, block_s=5.0):
+        """Numbers only (live_diag.csv): why the counter angle was missing and where in the set.
+        valid_pct_per_block = % of frames with a measured counter angle in each block_s-second block."""
+        n = max(1, int(round(block_s * self.fps)))
+        v = self.valid
+        blocks = [round(100 * sum(v[i:i + n]) / len(v[i:i + n])) for i in range(0, len(v), n)]
+        return {"frames": len(v), "reps": self.counter.count, "rep_end_frames": [r.end for r in self.counter.reps],
+                "counter_state": self.counter.state, "incomplete": self.incomplete_count,
+                "eval_errors": len(self.eval_errors), "reasons": dict(self.reasons),
+                "valid_pct_per_block": blocks}
 
 
 def _refs_complete(refs):

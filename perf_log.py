@@ -3,6 +3,7 @@ One row per workout set in outputs/perf_log.csv: date, exercise, number of proce
 processing time per frame (ms: mean, 50th and 95th percentile) and the machine type. Numbers only:
 no image, no landmark, no user name."""
 import csv
+import json
 import os
 import platform
 from datetime import datetime
@@ -38,3 +39,25 @@ def append_perf(row, path=PERF_LOG):
         if new:
             w.writeheader()
         w.writerow(row)
+
+
+LIVE_DIAG = OUTPUT_DIR / "live_diag.csv"
+DIAG_FIELDS = ["timestamp", "exercise", "frames", "reps", "rep_end_frames", "counter_state", "incomplete",
+               "eval_errors", "frame_errors", "reasons", "valid_pct_per_block"]
+
+
+def append_diag(exercise, diag, path=LIVE_DIAG, now=None):
+    """One row per set: why the counter angle was missing (check_angle reasons per frame), % of frames
+    with a measured angle per 5 s block, failed evaluations / frames. Numbers only (REPORT_NOTES 2026-11-24)."""
+    row = {"timestamp": (now or datetime.now()).isoformat(timespec="seconds"), "exercise": exercise}
+    for k in DIAG_FIELDS[2:]:
+        v = diag.get(k)
+        row[k] = json.dumps(v) if isinstance(v, (dict, list)) else v
+    new = not path.exists()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=DIAG_FIELDS)
+        if new:
+            w.writeheader()
+        w.writerow(row)
+    return row

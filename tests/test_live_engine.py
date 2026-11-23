@@ -261,7 +261,7 @@ def test_summary_has_only_statistics():
     eng = ready_engine()
     run(eng, squat_frames(wave(2, low=60)))
     s = eng.summary()
-    assert set(s) == {"exercise", "reps", "clean_reps", "tip_reps", "correction_reps", "incomplete", "corrections",
+    assert set(s) == {"exercise", "reps", "clean_reps", "tip_reps", "correction_reps", "unchecked_reps", "incomplete", "corrections",
                       "duration_s", "rep_quality"}
     assert s["reps"] == 2 and len(s["rep_quality"]) == 2
 

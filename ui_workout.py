@@ -196,8 +196,10 @@ def page_summary(user):
     st.markdown(f'<div class="pv-muted">Set complete · {esc(fm.EXERCISE_NAMES[ex])}</div>'
                 f'<div class="pv-title">Nice work, {esc(user.display_name)}</div>', unsafe_allow_html=True)
     cards = [("Reps", reps, ""), ("Clean reps", clean, pct), ("Clean with tips", tips, ""),
-             ("With corrections", reps - clean, ""), ("Duration", f"{dur // 60}:{dur % 60:02d}", ""),
-             ("Incomplete", s["incomplete"], "")]
+             ("With corrections", s.get("correction_reps", reps - clean), ""),
+             ("Duration", f"{dur // 60}:{dur % 60:02d}", ""), ("Incomplete", s["incomplete"], "")]
+    if s.get("unchecked_reps"):      # counted, but the form check failed (error logged)
+        cards.append(("Not checked", s["unchecked_reps"], ""))
     for i, (col, (k, v, extra)) in enumerate(zip(st.columns(len(cards)), cards)):
         stat(col, k, v, extra, delay=i * 0.06)
     st.markdown('<div class="pv-note" style="margin-top:0">Clean = no correction. Tips (yellow) do not break a '

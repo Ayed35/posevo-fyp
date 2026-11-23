@@ -11,7 +11,8 @@ EXERCISE_ORDER = ["squat", "push_up", "lunge", "deadlift", "shoulder"]
 HOME_CHECKS = {"squat": "Depth, heels, trunk lean, hip path", "push_up": "Body line, depth, lockout",
                "lunge": "Front knee, back knee, chest", "deadlift": "Hip rise, trunk flexion, lockout",
                "shoulder": "Lockout, depth, arm symmetry"}
-COLOURS = {"good": "#C8F542", "advice": "#FFC23D", "warning": "#FF7A2F", "ok": "#C8F542", "muted": "#8A93A0"}
+COLOURS = {"good": "#C8F542", "advice": "#FFC23D", "warning": "#FF7A2F", "ok": "#C8F542", "muted": "#8A93A0",
+           "unchecked": "#8A93A0"}   # counted rep whose evaluation failed (logged)
 
 CSS = """
 <style>
