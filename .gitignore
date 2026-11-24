@@ -1,9 +1,38 @@
+# Python / environment
 .venv/
 __pycache__/
+*.pyc
 .DS_Store
+.env
+.env.*
+
+# Model file (downloaded, see PROJECT_BACKUP section 9)
 *.task
+
+# Caches (rebuilt automatically)
 outputs/landmark_cache/
 outputs/audio_cache/
+
+# User data and logs: never in git (accounts, per-user sets, error logs, per-set diagnostics)
 outputs/posevo.db
-outputs/*.db-journal
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.log
 outputs/posevo_errors.log
+outputs/live_diag.csv
+
+# Datasets, videos and recordings (read-only dataset lives outside the repo; never copy it in)
+dataset/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.wav
+*.aiff
+
+# Local tool settings
+.claude/settings.local.json
+.impeccable/config.local.json
