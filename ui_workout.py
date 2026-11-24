@@ -233,12 +233,13 @@ def page_summary(user):
     corr = s["corrections"]
     total = max(sum(corr.values()), 1)
     bars = ""
-    for crit, n in sorted(corr.items(), key=lambda kv: -kv[1]):
+    for crit, n in sorted(((c, n) for c, n in corr.items() if n > 0), key=lambda kv: -kv[1]):   # 0x cues hidden
         text, sev = fm.CORRECTIONS[ex][crit]
         bars += (f'<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between">'
                  f'<span>{esc(text)}</span><span><span class="pv-sev" style="color:{COLOURS[sev]}">'
                  f'{esc(fm.SEVERITY_LABELS[sev])}</span><b>{n}×</b></span></div><div class="pv-bar"><div style="width:{100 * n / total:.0f}%;'
                  f'background:{COLOURS[sev]}"></div></div></div>')
+    bars = bars or '<div class="pv-muted">—</div>'      # no cue in this set
     top = max(corr, key=corr.get) if corr and max(corr.values()) > 0 else None
     tip = fm.TIPS[ex][top] if top else fm.CLEAN_SET_TIP
     c1, c2 = st.columns([1.4, 1], gap="large")

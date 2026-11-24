@@ -151,7 +151,7 @@ def progress_view(actor, target):
         for crit, n in s["corrections"].items():
             corr[(s["exercise"], crit)] += n
     top = fm.CORRECTIONS[corr.most_common(1)[0][0][0]][corr.most_common(1)[0][0][1]][0] \
-        if corr and corr.most_common(1)[0][1] > 0 else "None"
+        if corr and corr.most_common(1)[0][1] > 0 else "—"
     left, right = st.columns([2, 1], gap="large")
     left.markdown(f'<div class="pv-card"><h4>Clean reps per session · last {len(last)} sessions</h4>'
                   f'<div class="pv-cols">{bars}</div></div>', unsafe_allow_html=True)
@@ -165,7 +165,7 @@ def progress_view(actor, target):
         rows += (f'<tr><td>{datetime.fromisoformat(s["started_at"]).strftime("%-d %b %H:%M")}</td>'
                  f'<td>{esc(fm.EXERCISE_NAMES[s["exercise"]])}</td><td>{s["reps"]}</td>'
                  f'<td>{round(100 * s["clean_reps"] / s["reps"]) if s["reps"] else 0}%</td>'
-                 f'<td>{esc(fm.CORRECTIONS[s["exercise"]][main][0]) if main else "-"}</td></tr>')
+                 f'<td>{esc(fm.CORRECTIONS[s["exercise"]][main][0]) if main else "—"}</td></tr>')
     st.markdown(f'<div class="pv-card"><h4>Recent sessions</h4><table class="pv-table"><tr><th>Date</th>'
                 f'<th>Exercise</th><th>Reps</th><th>Clean</th><th>Main cue</th></tr>{rows}</table></div>',
                 unsafe_allow_html=True)
