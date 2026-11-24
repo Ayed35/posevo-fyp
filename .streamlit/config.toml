@@ -4,8 +4,11 @@ gatherUsageStats = false
 
 [server]
 address = "localhost"
-enableStaticServing = true
+enableStaticServing = true      # fonts and favicon from static/ (works offline)
 headless = false
+
+[client]
+toolbarMode = "minimal"         # no Deploy button, no developer menu
 
 [theme]
 base = "dark"
@@ -13,3 +16,23 @@ primaryColor = "#C8F542"
 backgroundColor = "#0B0D10"
 secondaryBackgroundColor = "#14171C"
 textColor = "#F2F4F7"
+font = "Inter, sans-serif"       # every Streamlit widget uses Inter (local file, not Google Fonts)
+headingFont = "Barlow Condensed, Inter, sans-serif"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/Inter-Variable.ttf"
+weight = "100 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/fonts/BarlowCondensed-Bold.ttf"
+weight = "700"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/fonts/BarlowCondensed-ExtraBold.ttf"
+weight = "800"
+style = "normal"

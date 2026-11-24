@@ -12,7 +12,7 @@ st.set_page_config(page_title="Posevo", page_icon="static/favicon.png", layout="
 from db import can_open  # noqa: E402
 from ui_account import page_account, page_change_password, page_progress, page_signin  # noqa: E402
 from ui_admin import page_admin_progress, page_admin_settings, page_admin_users  # noqa: E402
-from ui_common import CSS, current_user, store, top_bar  # noqa: E402
+from ui_common import CSS, current_user, page_fade, store, top_bar  # noqa: E402
 from ui_workout import page_home, page_summary, page_workout  # noqa: E402
 
 PAGES = {"home": page_home, "workout": page_workout, "summary": page_summary, "progress": page_progress,
@@ -25,6 +25,7 @@ store()                                   # opens the database and applies the a
 user = current_user()
 page = st.session_state.get("page", "signin")
 
+page_fade("signin" if user is None else "password" if user.must_change else page)
 if user is None:
     page_signin()
 elif user.must_change:

@@ -8,6 +8,7 @@ import streamlit as st
 import feedback_messages as fm
 from db import EXPERIENCE, password_strength
 from ui_common import COLOURS, EXERCISE_ORDER, esc, go, sign_out, stat, store
+from ui_motion import hero_title, marquee, signin_stage
 
 
 def _signed_in(user):
@@ -22,10 +23,11 @@ def page_signin():
     left, right = st.columns([1.3, 1], gap="large")
     with left:
         st.markdown(
-            '<div class="pv-logo">POSEVO</div><div class="pv-hero">Fix your form<br>while you move.</div>'
-            '<div class="pv-muted" style="font-size:17px;max-width:560px">Your webcam watches your joints and corrects '
-            'your posture in real time, with voice and colour cues, for five exercises.</div>'
-            '<div style="display:flex;gap:14px;margin-top:26px;flex-wrap:wrap">'
+            '<div class="pv-logo">POSEVO</div>' + hero_title(["Fix your form", "while you move."]) +
+            '<div class="pv-muted" style="font-size:17px;max-width:560px;animation:fu .6s .3s cubic-bezier(.2,.8,.2,1) '
+            'backwards">Your webcam watches your joints and corrects '
+            'your posture in real time, with voice and colour cues, for five exercises.</div>' + signin_stage() +
+            '<div style="display:flex;gap:14px;margin-top:18px;flex-wrap:wrap">'
             '<div class="pv-card" style="flex:1;min-width:180px"><h4>Runs on this device</h4>Video is processed '
             'locally and never saved or sent.</div>'
             '<div class="pv-card" style="flex:1;min-width:180px"><h4>Voice cues</h4>Short spoken corrections during '
@@ -66,6 +68,7 @@ def page_signin():
         st.markdown('<div class="pv-note">Only your workout numbers (reps, corrections, dates) are stored on this '
                     'device. Passwords are stored hashed. No images or video are ever saved.</div>',
                     unsafe_allow_html=True)
+    st.markdown(marquee([fm.EXERCISE_NAMES[e] for e in EXERCISE_ORDER]), unsafe_allow_html=True)
 
 
 def _first_admin_form():

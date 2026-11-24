@@ -10,6 +10,7 @@ import traceback
 
 import av
 import cv2
+import numpy as np
 
 import camera
 import live_pose
@@ -85,8 +86,11 @@ def replay_video(exercise, path, fps=30.0, verbose=True, skip_check=False):
         proc.on_ended()
         camera.time.monotonic, live_pose.time.monotonic = real
     errs = getattr(proc.engine, "eval_errors", [])
+    ms = np.asarray(proc.live_ms, dtype=float)
     return {"count": last, "frames": n, "live_frames": live_frames, "error": error,
-            "eval_errors": len(errs), "counts": counts}
+            "eval_errors": len(errs), "counts": counts,
+            "proc_ms_mean": round(float(ms.mean()), 1) if ms.size else None,
+            "proc_ms_p95": round(float(np.percentile(ms, 95)), 1) if ms.size else None}
 
 
 def main():
@@ -100,7 +104,8 @@ def main():
         print(v)
         r = replay_video(a.exercise, v, a.fps, skip_check=a.skip_check)
         print(f"  -> reps {r['count']}, frames {r['frames']} (live {r['live_frames']}), "
-              f"exception {'YES' if r['error'] else 'no'}, rep evaluations that failed {r['eval_errors']}")
+              f"exception {'YES' if r['error'] else 'no'}, rep evaluations that failed {r['eval_errors']}, "
+              f"processing ms/frame mean {r['proc_ms_mean']} p95 {r['proc_ms_p95']}")
 
 
 if __name__ == "__main__":

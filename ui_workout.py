@@ -13,6 +13,7 @@ from audio import AudioPlayer, render_all
 from camera import MEDIA_CONSTRAINTS, RTC_CONFIGURATION, PosevoProcessor
 from exercise_config import EXERCISES
 from ui_common import COLOURS, EXERCISE_ORDER, HOME_CHECKS, esc, go, stat, store
+from ui_motion import count_up, donut, figure
 
 
 @st.cache_resource(show_spinner="Preparing voice cues (first start only)...")
@@ -47,6 +48,7 @@ def page_home(user):
         view = "Front view" if EXERCISES[ex]["view"] == "front" else "Side view"
         with col:
             st.markdown(f'<div class="pv-ex" style="animation-delay:{0.1 + i * 0.08:.2f}s">'
+                        f'{figure(ex, delay=-0.7 * i)}'
                         f'<div class="name">{esc(fm.EXERCISE_NAMES[ex])}</div>'
                         f'<div class="pv-muted" style="margin-top:8px">{esc(HOME_CHECKS[ex])}</div>'
                         f'<div class="pv-tag">{view}</div></div>', unsafe_allow_html=True)
@@ -86,7 +88,7 @@ def setup_panel(ex, snap, proc):
         else:
             items.append((fm.BODY_CHECKS[key], "✗", "Not yet", COLOURS["warning"]))
     hint = snap.get("hint") or fm.SETUP["body_not_in_frame"]
-    st.markdown(f'<div class="pv-card"><h4>Body check</h4>{rows(items)}'
+    st.markdown(f'<div class="pv-card still"><h4>Body check</h4>{rows(items)}'
                 f'<div class="pv-muted" style="margin-top:6px">{esc(hint)}</div></div>', unsafe_allow_html=True)
     if st.button("Start workout", type="primary", disabled=snap.get("phase") != "ready", key="start-workout"):
         proc.start_requested = True
@@ -100,16 +102,18 @@ def live_panel(ex, snap, proc):
         s = state.get(crit, "ok")
         items.append((label, "✓", "Good", COLOURS["ok"]) if s == "ok" else
                      (label, "!", fm.CORRECTIONS[ex][crit][0], COLOURS[s]))
-    st.markdown(f'<div class="pv-card"><h4>Form checks</h4>{rows(items)}</div>', unsafe_allow_html=True)
+    # panels refreshed every 0.4 s: no entrance animation ("still"), so nothing blinks when a value changes
+    st.markdown(f'<div class="pv-card still"><h4>Form checks</h4>{rows(items)}</div>', unsafe_allow_html=True)
     quality = snap.get("rep_quality", [])
     reps = quality[-12:]
     first = len(quality) - len(reps)
-    chips = "".join(f'<div class="pv-chip" style="background:{COLOURS[q]}">{first + k + 1}</div>'
-                    for k, q in enumerate(reps)) or '<div class="pv-muted">No reps yet</div>'
+    # only the newest chip pops; this HTML changes only when a rep is added, so the pop is not replayed
+    chips = "".join(f'<div class="pv-chip{" new" if k == len(reps) - 1 else ""}" style="background:{COLOURS[q]}">'
+                    f'{first + k + 1}</div>' for k, q in enumerate(reps)) or '<div class="pv-muted">No reps yet</div>'
     legend = (f'<div class="pv-legend"><span style="color:{COLOURS["good"]}">■ Clean</span>'
               f'<span style="color:{COLOURS["advice"]}">■ Clean with tips</span>'
               f'<span style="color:{COLOURS["warning"]}">■ Correction</span></div>')
-    st.markdown(f'<div class="pv-card"><h4>Last reps</h4><div class="pv-chips">{chips}</div>{legend}</div>',
+    st.markdown(f'<div class="pv-card still"><h4>Last reps</h4><div class="pv-chips">{chips}</div>{legend}</div>',
                 unsafe_allow_html=True)
     c1, c2 = st.columns(2)
     if c1.button("Resume" if proc.paused else "Pause", key="pause"):
@@ -216,6 +220,14 @@ def page_summary(user):
     tip = fm.TIPS[ex][top] if top else fm.CLEAN_SET_TIP
     c1, c2 = st.columns([1.4, 1], gap="large")
     c1.markdown(f'<div class="pv-card"><h4>Corrections this set</h4>{bars}</div>', unsafe_allow_html=True)
+    unchecked = s.get("unchecked_reps", 0)
+    parts = [("Clean", clean - tips, COLOURS["good"]), ("Clean with tips", tips, COLOURS["advice"]),
+             ("With corrections", s.get("correction_reps", reps - clean), COLOURS["warning"])]
+    if unchecked:
+        parts.append(("Not checked", unchecked, COLOURS["unchecked"]))
+    share = round(100 * clean / reps) if reps else 0
+    c2.markdown(f'<div class="pv-card"><h4>Rep quality</h4>{donut(parts, count_up(share, 0.2) + "%", "clean")}</div>',
+                unsafe_allow_html=True)
     c2.markdown(f'<div class="pv-card"><h4>Next set tip</h4><div style="font-size:17px;line-height:1.5">'
                 f'{esc(tip)}</div></div>', unsafe_allow_html=True)
     b1, b2, b3, _ = st.columns([1, 1, 1, 1])

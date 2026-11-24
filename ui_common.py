@@ -6,6 +6,7 @@ import os
 import streamlit as st
 
 from db import Store
+from ui_motion import MOTION_CSS, count_up
 
 EXERCISE_ORDER = ["squat", "push_up", "lunge", "deadlift", "shoulder"]
 HOME_CHECKS = {"squat": "Depth, heels, trunk lean, hip path", "push_up": "Body line, depth, lockout",
@@ -22,7 +23,7 @@ CSS = """
 html,body,[class*="css"],.stApp,button,input,textarea,select{font-family:Inter,system-ui,sans-serif}
 .stApp{background:#0B0D10}
 header[data-testid="stHeader"]{background:transparent}
-#MainMenu,footer{visibility:hidden}
+#MainMenu,footer,[data-testid="stAppDeployButton"],[data-testid="stMainMenu"],[data-testid="stDecoration"]{display:none!important}
 .block-container{padding-top:1.4rem;max-width:1400px}
 .pv-logo{font-family:'Barlow Condensed';font-weight:800;font-size:30px;letter-spacing:2px;color:#C8F542;line-height:50px}
 .pv-logo small{font-family:Inter;font-size:12px;letter-spacing:1.5px;color:#A7AFBA;margin-left:8px}
@@ -30,10 +31,13 @@ header[data-testid="stHeader"]{background:transparent}
 .pv-title{font-family:'Barlow Condensed';font-weight:800;font-size:56px;line-height:1;text-transform:uppercase;margin:4px 0 18px}
 .pv-muted{color:#A7AFBA;font-size:15px}
 .pv-card{background:#14171C;border:1px solid #22262E;border-radius:16px;padding:20px;margin-bottom:14px;
-  animation:fu .5s cubic-bezier(.2,.8,.2,1) both}
-.pv-card h4{font-size:12px;font-weight:700;color:#A7AFBA;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px}
-.pv-ex{background:#14171C;border:1px solid #22262E;border-radius:20px;padding:22px;min-height:150px;
-  transition:transform .25s,box-shadow .25s,border-color .25s;animation:fu .6s cubic-bezier(.2,.8,.2,1) both}
+  animation:fu .5s cubic-bezier(.2,.8,.2,1) backwards;transition:border-color .25s,transform .25s}
+.pv-card:hover{border-color:#3A404B;transform:translateY(-2px)}
+.pv-card.still,.pv-stat.still{animation:none}
+.pv-card.still:hover{transform:none}
+.pv-card h4{font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:700;color:#A7AFBA;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px}
+.pv-ex{background:#14171C;border:1px solid #22262E;border-radius:20px;padding:22px;min-height:352px;
+  transition:transform .25s,box-shadow .25s,border-color .25s;animation:fu .6s cubic-bezier(.2,.8,.2,1) backwards}
 .pv-ex:hover{transform:translateY(-6px);box-shadow:0 18px 40px -12px rgba(200,245,66,.4);border-color:#C8F542}
 .pv-ex .name{font-family:'Barlow Condensed';font-weight:800;font-size:34px;text-transform:uppercase;line-height:1}
 .pv-tag{display:inline-block;margin-top:12px;border:1px solid #2E333C;border-radius:999px;padding:4px 10px;font-size:12px;color:#A7AFBA}
@@ -47,7 +51,9 @@ header[data-testid="stHeader"]{background:transparent}
 .pv-legend{display:flex;gap:16px;font-size:12px;color:#A7AFBA;margin-top:12px;flex-wrap:wrap}
 .pv-bar{height:8px;border-radius:99px;background:#0E1116;overflow:hidden;margin-top:8px}
 .pv-bar div{height:100%;border-radius:99px;transform-origin:left;animation:growx 1.2s cubic-bezier(.2,.8,.2,1) both}
-.pv-stat{background:#14171C;border:1px solid #22262E;border-radius:16px;padding:18px 20px;animation:fu .6s both;margin-bottom:12px}
+.pv-stat{background:#14171C;border:1px solid #22262E;border-radius:16px;padding:18px 20px;animation:fu .6s cubic-bezier(.2,.8,.2,1) backwards;margin-bottom:12px;
+  transition:border-color .25s,transform .25s}
+.pv-stat:hover{border-color:#3A404B;transform:translateY(-2px)}
 .pv-stat .k{font-size:12px;font-weight:700;color:#A7AFBA;text-transform:uppercase;letter-spacing:1px}
 .pv-stat .v{font-family:'Barlow Condensed';font-weight:800;font-size:56px;line-height:1;margin-top:6px}
 .pv-stat .v.small{font-size:30px;line-height:1.2}
@@ -58,7 +64,8 @@ header[data-testid="stHeader"]{background:transparent}
 .pv-cols .b{width:100%;max-width:56px;border-radius:10px 10px 4px 4px;transform-origin:bottom;animation:growy .9s cubic-bezier(.2,.8,.2,1) both}
 .pv-table{width:100%;border-collapse:collapse;font-size:15px}
 .pv-table th{text-align:left;font-size:12px;color:#A7AFBA;text-transform:uppercase;letter-spacing:1px;padding:8px 10px;border-bottom:1px solid #22262E}
-.pv-table td{padding:12px 10px;border-bottom:1px solid #1B1F26}
+.pv-table td{padding:12px 10px;border-bottom:1px solid #1B1F26;transition:background .2s}
+.pv-table tr:hover td{background:#0E1116}
 .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{border-radius:12px;min-height:46px;font-weight:600;
   border:1px solid #2E333C;background:#14171C;color:#F2F4F7;transition:transform .2s,box-shadow .2s;width:100%}
 .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{transform:translateY(-2px);border-color:#C8F542;color:#F2F4F7}
@@ -70,9 +77,11 @@ header[data-testid="stHeader"]{background:transparent}
 @keyframes fu{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes growx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes growy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
 </style>
-"""
+""" + "<style>" + MOTION_CSS + """
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
+</style>"""
 
 
 def esc(text):
@@ -134,6 +143,16 @@ def top_bar(user, active):
 
 
 def stat(col, key, value, extra="", small=False, delay=0.0):
+    """A stat card; whole numbers count up from 0 (ui_motion.count_up, the real number stays in the text)."""
+    shown = count_up(value, delay + 0.1) if isinstance(value, int) and not isinstance(value, bool) else esc(value)
     col.markdown(f'<div class="pv-stat" style="animation-delay:{delay:.2f}s"><div class="k">{esc(key)}</div>'
-                 f'<div class="v{" small" if small else ""}">{esc(value)}<small>{esc(extra)}</small></div></div>',
+                 f'<div class="v{" small" if small else ""}">{shown}<small>{esc(extra)}</small></div></div>',
                  unsafe_allow_html=True)
+
+
+def page_fade(page):
+    """Light fade-in when the PAGE changes, not on every rerun: the animation name contains the page name, so it
+    restarts only when the name changes (a rerun of the same page keeps the same name, nothing replays)."""
+    name = "pv-in-" + "".join(c for c in page if c.isalnum() or c == "_")
+    st.markdown(f'<style>[data-testid="stMainBlockContainer"]{{animation:{name} .45s cubic-bezier(.2,.8,.2,1) backwards}}'
+                f'@keyframes {name}{{from{{opacity:0;transform:translateY(8px)}}}}</style>', unsafe_allow_html=True)

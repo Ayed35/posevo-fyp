@@ -61,7 +61,7 @@ def page_admin_users(admin):
         c[0].markdown(f'<b>{esc(u.display_name)}</b><br><span class="pv-muted">@{esc(u.username)}</span>',
                       unsafe_allow_html=True)
         c[1].write(u.role.capitalize())
-        c[2].write(r["sessions"])
+        c[2].markdown(str(r["sessions"]))
         c[3].write(f"{round(100 * r['clean_rate'])}%" if r["clean_rate"] is not None else "—")
         c[4].write(datetime.fromisoformat(u.last_active).strftime("%-d %b") if u.last_active else "—")
         colour = COLOURS["ok"] if u.active else COLOURS["muted"]

@@ -88,15 +88,26 @@ def _pill(d, xy, text, fnt, fill=BG, outline=BORDER, colour=INK, pad=(14, 8), ra
     return w, h
 
 
+def _ease_out(t):
+    t = min(max(t, 0.0), 1.0)
+    return 1 - (1 - t) ** 3
+
+
 def draw_hud(img, *, exercise, fps, count=None, banner=None, angle=None, lm=None, hint=None, paused=False,
-             phase="live"):
+             phase="live", pulse=0.0, flash=0.0, banner_age=None):
     """Text layer (in place on the BGR image). banner = (text, severity, reason) or None;
-    angle = (landmark name, label, degrees) or None; hint = setup instruction (check phase)."""
+    angle = (landmark name, label, degrees) or None; hint = setup instruction (check phase).
+    Short event effects only (no continuous motion on the video): pulse 1 -> 0 = the rep counter was just
+    incremented (number grows, then settles); flash 1 -> 0 = a clean rep (lime frame border that thins out);
+    banner_age = seconds since the banner appeared (slides up during its first 0.25 s)."""
     h, w = img.shape[:2]
     s = w / 1280
     pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
     d = ImageDraw.Draw(pil)
     m = int(20 * s)
+    if flash > 0:          # clean rep: solid lime border, thinner every frame (no alpha blending: cheap)
+        bw_ = max(1, int(16 * s * flash))
+        d.rectangle((0, 0, w - 1, h - 1), outline=LIME, width=bw_)
     # top left: exercise chip + live chip
     cw, ch = _pill(d, (m, m), fm.EXERCISE_NAMES[exercise].upper(), font("text", int(15 * s)))
     status = "PAUSED" if paused else ("LIVE" if phase == "live" else "BODY CHECK")
@@ -109,26 +120,36 @@ def draw_hud(img, *, exercise, fps, count=None, banner=None, angle=None, lm=None
               radius=10, pad=(10, 6))
     # top right: rep counter
     if count is not None:
-        lab, num = font("text", int(12 * s)), font("display", int(96 * s))
+        grow = 1 + 0.18 * pulse ** 2 if pulse > 0 else 1.0     # pulse: the new number pops, then settles
+        lab, num = font("text", int(12 * s)), font("display", int(96 * s * grow))
         nb = d.textbbox((0, 0), str(count), font=num)
         bw = max(nb[2] - nb[0], int(60 * s)) + int(48 * s)
-        bh = int(132 * s)
+        bh = int(132 * s) + int(96 * s * (grow - 1))     # the box grows downwards with the number
         x0 = w - m - bw
-        d.rounded_rectangle((x0, m, w - m, m + bh), radius=int(18 * s), fill=BG, outline=BORDER)
+        d.rounded_rectangle((x0, m, w - m, m + bh), radius=int(18 * s), fill=BG,
+                            outline=LIME if pulse > 0 else BORDER, width=2 if pulse > 0 else 1)
         tb = d.textbbox((0, 0), "REPS", font=lab)
         d.text((x0 + (bw - tb[2]) / 2, m + 14 * s), "REPS", font=lab, fill=MUTED)
-        d.text((x0 + (bw - (nb[2] - nb[0])) / 2 - nb[0], m + 30 * s - nb[1] + 4 * s), str(count), font=num, fill=LIME)
+        ny = m + 30 * s + 4 * s
+        d.text((x0 + (bw - (nb[2] - nb[0])) / 2 - nb[0], ny - nb[1]), str(count), font=num, fill=LIME)
     # bottom banner (feedback) or setup hint
     if banner is not None:
         text, severity, reason = banner
         colour = SEVERITY_COLOUR.get(severity, ORANGE)
         big, small = font("display", int(44 * s)), font("text", int(15 * s))
         bh = int(96 * s) if reason else int(72 * s)
-        d.rounded_rectangle((m, h - m - bh, w - m, h - m), radius=int(16 * s), fill=colour)
-        icon = "✓" if severity == "good" else "!"
-        d.text((m + 24 * s, h - m - bh + 14 * s), f"{icon}  {text.upper()}", font=big, fill=BG)
+        dy = 0 if banner_age is None else int((1 - _ease_out(banner_age / 0.25)) * (bh + m))   # slide-in
+        d.rounded_rectangle((m, h - m - bh + dy, w - m, h - m + dy), radius=int(16 * s), fill=colour)
+        tx, ty = m + 24 * s, h - m - bh + 14 * s + dy
+        if severity == "good":     # tick drawn with lines (the display font has no check-mark glyph)
+            u = 30 * s
+            d.line([(tx, ty + 0.55 * u), (tx + 0.35 * u, ty + 0.9 * u), (tx + u, ty + 0.15 * u)], fill=BG,
+                   width=max(2, int(6 * s)), joint="curve")
+            d.text((tx + 1.6 * u, ty), text.upper(), font=big, fill=BG)
+        else:
+            d.text((tx, ty), f"!  {text.upper()}", font=big, fill=BG)
         if reason:
-            d.text((m + 24 * s, h - m - 32 * s), reason, font=small, fill=BG)
+            d.text((m + 24 * s, h - m - 32 * s + dy), reason, font=small, fill=BG)
     elif hint:
         fnt = font("text", int(18 * s))
         tb = d.textbbox((0, 0), hint, font=fnt)
