@@ -1,5 +1,5 @@
 """Admin screens (UI_SPEC 8, 9; decision 30): users (add, activate/deactivate, delete, reset password, view
-progress) and exercises & messages (on/off, sensitivity, feedback text). Admins never see a password: a reset
+progress) and settings (exercises on/off, sensitivity, feedback text). Admins never see a password: a reset
 shows the new ONE-TIME temporary password once, and the user must change it at the next sign-in.
 db.py checks the admin role again on every action (the router check alone is not trusted)."""
 from datetime import datetime
@@ -51,13 +51,14 @@ def page_admin_users(admin):
                     st.error(str(e))
     users = [r for r in s.list_users(admin)
              if not query or query.lower() in (r["user"].username + " " + r["user"].display_name).lower()]
-    head = st.columns([2.4, 0.9, 0.9, 0.9, 1.2, 0.9, 3.6])
+    widths = [2.4, 0.9, 0.9, 0.9, 1.1, 1.0, 1.2]
+    head = st.columns(widths)
     for col, h in zip(head, ["User", "Role", "Sessions", "Clean rate", "Last active", "Status", "Actions"]):
         col.markdown(f'<div class="pv-muted" style="font-size:12px;font-weight:700;text-transform:uppercase;'
                      f'letter-spacing:1px">{h}</div>', unsafe_allow_html=True)
     for r in users:
         u = r["user"]
-        c = st.columns([2.4, 0.9, 0.9, 0.9, 1.2, 0.9, 3.6], vertical_alignment="center")
+        c = st.columns(widths, vertical_alignment="center")
         c[0].markdown(f'<b>{esc(u.display_name)}</b><br><span class="pv-muted">@{esc(u.username)}</span>',
                       unsafe_allow_html=True)
         c[1].write(u.role.capitalize())
@@ -67,22 +68,35 @@ def page_admin_users(admin):
         colour = COLOURS["ok"] if u.active else COLOURS["muted"]
         c[5].markdown(f'<b style="color:{colour}">{"● Active" if u.active else "○ Inactive"}</b>',
                       unsafe_allow_html=True)
-        a = c[6].columns(4)
-        if a[0].button("Progress", key=f"prog-{u.id}"):
-            go("admin_progress", view_user=u.id)
-        if a[1].button("Reset password", key=f"reset-{u.id}"):
-            _show_temp(u.username, s.reset_password(admin, u.id))
-            st.rerun()
-        if u.id != admin.id:
-            if a[2].button("Deactivate" if u.active else "Activate", key=f"act-{u.id}"):
-                s.set_active(admin, u.id, not u.active)
+        # one "Manage" menu per user instead of four buttons squeezed into one column (their labels were cut off)
+        with c[6].popover("Manage", key=f"manage-{u.id}", width="stretch"):
+            st.markdown(f'<div class="pv-muted" style="margin-bottom:4px">@{esc(u.username)}</div>',
+                        unsafe_allow_html=True)
+            if st.button("Progress", key=f"prog-{u.id}", width="stretch", icon=":material/insights:"):
+                go("admin_progress", view_user=u.id)
+            if st.button("Reset password", key=f"reset-{u.id}", width="stretch", icon=":material/key:"):
+                _show_temp(u.username, s.reset_password(admin, u.id))
                 st.rerun()
-            with a[3].popover("Delete"):
-                st.write(f"Delete @{u.username} and all their sets? This cannot be undone.")
-                if st.button("Yes, delete", key=f"del-{u.id}"):
-                    s.delete_user(admin, u.id)
-                    st.session_state.flash = f"@{u.username} deleted."
+            if u.id != admin.id:
+                if st.button("Deactivate" if u.active else "Activate", key=f"act-{u.id}", width="stretch",
+                             icon=":material/block:" if u.active else ":material/check_circle:"):
+                    s.set_active(admin, u.id, not u.active)
                     st.rerun()
+                if st.session_state.get("confirm_delete") != u.id:
+                    if st.button("Delete…", key=f"ask-del-{u.id}", width="stretch", icon=":material/delete:"):
+                        st.session_state.confirm_delete = u.id
+                        st.rerun()
+                else:
+                    st.markdown(f'<div style="color:{COLOURS["warning"]};font-size:14px">Delete @{esc(u.username)} '
+                                'and all their sets? This cannot be undone.</div>', unsafe_allow_html=True)
+                    if st.button("Yes, delete", key=f"del-{u.id}", type="primary", width="stretch"):
+                        st.session_state.pop("confirm_delete", None)
+                        s.delete_user(admin, u.id)
+                        st.session_state.flash = f"@{u.username} deleted."
+                        st.rerun()
+                    if st.button("Cancel", key=f"cancel-del-{u.id}", width="stretch"):
+                        st.session_state.pop("confirm_delete", None)
+                        st.rerun()
     st.markdown(NOTE, unsafe_allow_html=True)
 
 
@@ -100,7 +114,8 @@ def page_admin_progress(admin):
 
 def page_admin_settings(admin):
     s = store()
-    st.markdown('<div class="pv-title">Exercises & messages</div>', unsafe_allow_html=True)
+    st.markdown('<div class="pv-title">Settings</div><div class="pv-muted" style="margin:-10px 0 14px">Exercises, '
+                'sensitivity and feedback messages</div>', unsafe_allow_html=True)
     if st.session_state.get("flash"):
         st.success(st.session_state.pop("flash"))
     settings = s.exercise_settings()

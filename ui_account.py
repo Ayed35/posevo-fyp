@@ -94,8 +94,8 @@ def _first_admin_form():
 
 # ---------------------------------------------------------------- forced password change
 
-def password_form(user, key, forced=False):
-    with st.form(key):
+def password_form(user, key, forced=False, border=True):
+    with st.form(key, border=border):
         current = st.text_input("Temporary password" if forced else "Current password", type="password")
         new = st.text_input("New password", type="password")
         confirm = st.text_input("Confirm new password", type="password")
@@ -158,7 +158,7 @@ def progress_view(actor, target):
     with right:
         stat(st, "Total reps", reps)
         stat(st, "Clean rate", f"{clean}%", delay=0.08)
-        stat(st, "Top correction", top, small=True, delay=0.16)
+        stat(st, "Top cue", top, small=True, delay=0.16)
     rows = ""
     for s in sets[:20]:
         main = max(s["corrections"], key=s["corrections"].get) if any(s["corrections"].values()) else None
@@ -167,7 +167,7 @@ def progress_view(actor, target):
                  f'<td>{round(100 * s["clean_reps"] / s["reps"]) if s["reps"] else 0}%</td>'
                  f'<td>{esc(fm.CORRECTIONS[s["exercise"]][main][0]) if main else "-"}</td></tr>')
     st.markdown(f'<div class="pv-card"><h4>Recent sessions</h4><table class="pv-table"><tr><th>Date</th>'
-                f'<th>Exercise</th><th>Reps</th><th>Clean</th><th>Main correction</th></tr>{rows}</table></div>',
+                f'<th>Exercise</th><th>Reps</th><th>Clean</th><th>Main cue</th></tr>{rows}</table></div>',
                 unsafe_allow_html=True)
 
 
@@ -190,9 +190,9 @@ def page_account(user):
     if st.session_state.get("flash"):
         st.success(st.session_state.pop("flash"))
     c1, c2 = st.columns(2, gap="large")
-    with c1:
-        st.markdown('<div class="pv-card"><h4>Profile</h4></div>', unsafe_allow_html=True)
-        with st.form("profile"):
+    with c1, st.container(key="card-profile"):
+        st.markdown('<div class="pv-h4" role="heading" aria-level="4">Profile</div>', unsafe_allow_html=True)
+        with st.form("profile", border=False):
             name = st.text_input("Display name", value=user.display_name)
             username = st.text_input("Username", value=user.username)
             level = st.radio("Experience level", EXPERIENCE, index=EXPERIENCE.index(user.experience),
@@ -206,22 +206,28 @@ def page_account(user):
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
-    with c2:
-        st.markdown('<div class="pv-card"><h4>Change password</h4></div>', unsafe_allow_html=True)
-        password_form(user, "change-pw")
-    st.markdown('<div class="pv-card"><h4>My data</h4>Posevo stores only your workout numbers (reps, corrections, '
-                'dates) on this device. You can download them or delete them at any time.</div>',
-                unsafe_allow_html=True)
-    d1, d2, d3 = st.columns(3)
-    d1.download_button("Download my data (CSV)", store().export_csv(user), file_name=f"posevo_{user.username}.csv",
+    with c2, st.container(key="card-password"):
+        st.markdown('<div class="pv-h4" role="heading" aria-level="4">Change password</div>', unsafe_allow_html=True)
+        password_form(user, "change-pw", border=False)
+    with st.container(key="card-data"):
+        st.markdown('<div class="pv-h4" role="heading" aria-level="4">My data</div><div style="margin-bottom:6px">Posevo stores only your workout '
+                    'numbers (reps, corrections, dates) on this device. You can download them or delete them at any '
+                    'time.</div>', unsafe_allow_html=True)
+        _data_actions(user)
+
+
+def _data_actions(user):
+    """Download / delete buttons, grouped on the left."""
+    row = st.container(horizontal=True, gap="small")
+    row.download_button("Download my data (CSV)", store().export_csv(user), file_name=f"posevo_{user.username}.csv",
                        mime="text/csv")
-    with d2.popover("Delete workout history"):
+    with row.popover("Delete workout history"):
         st.write("This deletes all your saved sets. It cannot be undone.")
         if st.button("Yes, delete my history", key="del-hist"):
             store().delete_history(user)
             st.session_state.flash = "Workout history deleted."
             st.rerun()
-    with d3.popover("Delete my account"):
+    with row.popover("Delete my account"):
         st.write("This deletes your account and all your sets. Enter your password to confirm.")
         pw = st.text_input("Password", type="password", key="del-acc-pw")
         if st.button("Delete my account", key="del-acc"):

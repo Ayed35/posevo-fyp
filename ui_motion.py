@@ -31,8 +31,10 @@ def _joint(x, y, r=5.5):
 
 
 def _g(cls, ox, oy, inner):
-    """A group that rotates around (ox, oy) with the keyframes '<cls>'."""
-    return f'<g class="{cls}" style="transform-origin:{ox}px {oy}px">{inner}</g>'
+    """A group that rotates around (ox, oy) with the keyframes '<cls>'. The start pose is also written inline, so a
+    figure without animation (reduced motion, camera placeholder) still stands in the right pose."""
+    stand = KF[cls][0] if cls in KF else "none"
+    return f'<g class="{cls}" style="transform-origin:{ox}px {oy}px;transform:{stand}">{inner}</g>'
 
 
 def _head(x, y, r=11):
@@ -111,7 +113,28 @@ def _kf(name, stand, bottom, extra=""):
     return (f"@keyframes {name}{{0%,12%,100%{{transform:{stand}}}50%,58%{{transform:{bottom}}}{extra}}}")
 
 
-# keyframe angles: see the docstring (2-link IK, solved once)
+# keyframe angles (2-link IK, solved once, see the docstring): group -> (start pose, bottom pose)
+KF = {
+    # squat: shin 3 -> 30, thigh -5 -> -105 (knee 175 -> 75), torso 2 -> 110, arm 0 -> -125
+    "sq-shin": ("rotate(3deg)", "rotate(30deg)"), "sq-thigh": ("rotate(-5deg)", "rotate(-105deg)"),
+    "sq-torso": ("rotate(2deg)", "rotate(110deg)"), "sq-arm": ("rotate(0deg)", "rotate(-125deg)"),
+    # deadlift (conventional start): shin 0 -> 6.8, thigh 0 -> -83.9, torso 0 -> 142.1, arm 0 -> -65
+    "dl-shin": ("rotate(0deg)", "rotate(6.8deg)"), "dl-thigh": ("rotate(0deg)", "rotate(-83.9deg)"),
+    "dl-torso": ("rotate(0deg)", "rotate(142.1deg)"), "dl-arm": ("rotate(0deg)", "rotate(-65deg)"),
+    # lunge: hip down 48; front thigh -41.4 -> -89.9, shin 24.2 -> 92.5; back thigh 16.9 -> -0.8, shin 27 -> 92.5
+    "lu-hip": ("translateY(0)", "translateY(48px)"), "lu-ft": ("rotate(-41.4deg)", "rotate(-89.9deg)"),
+    "lu-fs": ("rotate(24.2deg)", "rotate(92.5deg)"), "lu-bt": ("rotate(16.9deg)", "rotate(-0.8deg)"),
+    "lu-bs": ("rotate(27deg)", "rotate(92.5deg)"),
+    # push-up: body -18 -> -8 around the feet, upper arm 18 -> 80.8, forearm 0 -> -120.2
+    "pu-body": ("rotate(-18deg)", "rotate(-8deg)"), "pu-up": ("rotate(18deg)", "rotate(80.8deg)"),
+    "pu-fore": ("rotate(0deg)", "rotate(-120.2deg)"),
+    # shoulder press (front): the press is UP, so the bottom pose (elbows out, forearms up) is the start (0 %)
+    # and the top (arms straight) is the middle of the rep
+    "sp-lu": ("rotate(-90deg)", "rotate(-30deg)"), "sp-lf": ("rotate(90deg)", "rotate(0deg)"),
+    "sp-ru": ("rotate(90deg)", "rotate(30deg)"), "sp-rf": ("rotate(-90deg)", "rotate(0deg)"),
+    "sp-bar": ("translateY(0)", "translateY(-22px)"),
+}
+
 FIGURE_CSS = "".join([
     ".pv-fig{display:block;overflow:visible;filter:drop-shadow(0 0 5px rgba(200,245,66,.45))}",
     ".pv-fig line{stroke:#C8F542;stroke-width:7;stroke-linecap:round}",
@@ -121,34 +144,9 @@ FIGURE_CSS = "".join([
     ".pv-fig .plate{fill:#0B0D10;stroke:#C8F542;stroke-width:5}",
     ".pv-fig .bar{stroke:#F2F4F7;stroke-width:6}",
     ".pv-fig g{transform-box:view-box;animation:var(--d) cubic-bezier(.45,0,.55,1) var(--delay) infinite both}",
-    # squat: shin 3 -> 30, thigh -5 -> -105 (knee 175 -> 75), torso 2 -> 110, arm 0 -> -125
-    ".pv-fig .sq-shin{animation-name:sq-shin}.pv-fig .sq-thigh{animation-name:sq-thigh}"
-    ".pv-fig .sq-torso{animation-name:sq-torso}.pv-fig .sq-arm{animation-name:sq-arm}",
-    _kf("sq-shin", "rotate(3deg)", "rotate(30deg)"), _kf("sq-thigh", "rotate(-5deg)", "rotate(-105deg)"),
-    _kf("sq-torso", "rotate(2deg)", "rotate(110deg)"), _kf("sq-arm", "rotate(0deg)", "rotate(-125deg)"),
-    # deadlift (conventional start): shin 0 -> 6.8, thigh 0 -> -83.9, torso 0 -> 142.1, arm 0 -> -65
-    ".pv-fig .dl-shin{animation-name:dl-shin}.pv-fig .dl-thigh{animation-name:dl-thigh}"
-    ".pv-fig .dl-torso{animation-name:dl-torso}.pv-fig .dl-arm{animation-name:dl-arm}",
-    _kf("dl-shin", "rotate(0deg)", "rotate(6.8deg)"), _kf("dl-thigh", "rotate(0deg)", "rotate(-83.9deg)"),
-    _kf("dl-torso", "rotate(0deg)", "rotate(142.1deg)"), _kf("dl-arm", "rotate(0deg)", "rotate(-65deg)"),
-    # lunge: hip down 48; front thigh -41.4 -> -89.9, shin 24.2 -> 92.5; back thigh 16.9 -> -0.8, shin 27 -> 92.5
-    ".pv-fig .lu-hip{animation-name:lu-hip}.pv-fig .lu-ft{animation-name:lu-ft}"
-    ".pv-fig .lu-fs{animation-name:lu-fs}.pv-fig .lu-bt{animation-name:lu-bt}.pv-fig .lu-bs{animation-name:lu-bs}",
-    _kf("lu-hip", "translateY(0)", "translateY(48px)"), _kf("lu-ft", "rotate(-41.4deg)", "rotate(-89.9deg)"),
-    _kf("lu-fs", "rotate(24.2deg)", "rotate(92.5deg)"), _kf("lu-bt", "rotate(16.9deg)", "rotate(-0.8deg)"),
-    _kf("lu-bs", "rotate(27deg)", "rotate(92.5deg)"),
-    # push-up: body -18 -> -8 around the feet, upper arm 18 -> 80.8, forearm 0 -> -120.2
-    ".pv-fig .pu-body{animation-name:pu-body}.pv-fig .pu-up{animation-name:pu-up}"
-    ".pv-fig .pu-fore{animation-name:pu-fore}",
-    _kf("pu-body", "rotate(-18deg)", "rotate(-8deg)"), _kf("pu-up", "rotate(18deg)", "rotate(80.8deg)"),
-    _kf("pu-fore", "rotate(0deg)", "rotate(-120.2deg)"),
-    # shoulder press (front): bottom = elbows out, forearms up; top = arms straight; the press is UP, so the
-    # bottom pose is the start (0 %) and the top is the middle of the rep
-    ".pv-fig .sp-lu{animation-name:sp-lu}.pv-fig .sp-lf{animation-name:sp-lf}"
-    ".pv-fig .sp-ru{animation-name:sp-ru}.pv-fig .sp-rf{animation-name:sp-rf}.pv-fig .sp-bar{animation-name:sp-bar}",
-    _kf("sp-lu", "rotate(-90deg)", "rotate(-30deg)"), _kf("sp-lf", "rotate(90deg)", "rotate(0deg)"),
-    _kf("sp-ru", "rotate(90deg)", "rotate(30deg)"), _kf("sp-rf", "rotate(-90deg)", "rotate(0deg)"),
-    _kf("sp-bar", "translateY(0)", "translateY(-22px)"),
+    ".pv-fig.static g{animation:none}",
+    "".join(f".pv-fig .{c}{{animation-name:{c}}}" for c in KF),
+    "".join(_kf(c, stand, bottom) for c, (stand, bottom) in KF.items()),
 ])
 
 MOTION_CSS = FIGURE_CSS + """
@@ -213,9 +211,25 @@ MOTION_CSS = FIGURE_CSS + """
 .pv-donut li{display:flex;gap:10px;align-items:center;margin-bottom:8px}
 .pv-donut li i{width:12px;height:12px;border-radius:4px;display:inline-block}
 .pv-donut li b{margin-left:auto;padding-left:16px}
+.pv-donut li.grp{font-weight:700;color:#F2F4F7;margin-bottom:6px}
+.pv-donut li.sub{padding-left:14px;color:#A7AFBA}
+/* camera off: 16:9 placeholder with a whole-body frame guide */
+.pv-camoff{position:relative;aspect-ratio:16/9;width:100%;background:#0E1116;border:1px solid #22262E;border-radius:20px;
+  overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8%}
+.pv-guide{position:relative;height:72%;aspect-ratio:3/4;border:2px dashed #2E333C;border-radius:14px 14px 0 0;border-bottom:none;
+  display:flex;align-items:flex-end;justify-content:center}
+.pv-guide.wide{height:40%;aspect-ratio:2/1}
+.pv-guide .tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:#0E1116;padding:0 10px;
+  font-size:12px;letter-spacing:.5px;color:#A7AFBA;white-space:nowrap}
+.pv-guide .pv-fig{height:88%;width:auto;filter:none;opacity:.9;margin-bottom:-2px}
+.pv-guide.wide .pv-fig{height:80%}
+.pv-floor{position:absolute;left:6%;right:6%;bottom:14.2%;border-top:2px solid #2E333C}
+.pv-camcap{position:absolute;left:24px;top:18px;display:flex;flex-direction:column;gap:2px}
+.pv-camcap b{font-family:'Barlow Condensed';font-weight:800;font-size:22px;letter-spacing:1px;text-transform:uppercase}
+.pv-camcap span{font-size:13px;color:#A7AFBA}
 /* rep chips: only the newest one pops */
-.pv-chip.new{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both}
-@keyframes pop{from{transform:scale(.3);opacity:0}}
+.pv-chip.new{animation:pop .2s cubic-bezier(.23,1,.32,1) both}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
 """
 
 
@@ -249,8 +263,10 @@ def count_up(value, delay=0.0):
             f'<span class="pv-sr">{int(value)}</span></span>')
 
 
-def donut(parts, centre, label):
-    """parts: [(label, count, colour)]; draws each part in turn (stroke-dasharray, pathLength 100)."""
+def donut(parts, centre, label, group=None):
+    """parts: [(label, count, colour)]; draws each part in turn (stroke-dasharray, pathLength 100).
+    group = (title, total, n): the first n parts are listed under one heading, e.g. Clean 7 = Perfect 4 + With tips 3,
+    so the legend says the same thing as the stat cards."""
     total = sum(n for _, n, _ in parts)
     segs, start, legend = [], 0.0, []
     for k, (name, n, colour) in enumerate(parts):
@@ -259,7 +275,20 @@ def donut(parts, centre, label):
             segs.append(f'<circle class="seg" cx="60" cy="60" r="50" pathLength="100" stroke="{colour}" '
                         f'style="--seg:{share:.2f};--sd:{0.15 + 0.25 * k:.2f}s;stroke-dashoffset:{-start:.2f}"/>')
         start += share
-        legend.append(f'<li><i style="background:{colour}"></i>{esc(name)}<b>{n}</b></li>')
+        if group and k == 0:
+            legend.append(f'<li class="grp">{esc(group[0])}<b>{group[1]}</b></li>')
+        sub = ' class="sub"' if group and k < group[2] else ""
+        legend.append(f'<li{sub}><i style="background:{colour}"></i>{esc(name)}<b>{n}</b></li>')
     ring = '<circle cx="60" cy="60" r="50" stroke="#0E1116"/>'
     return (f'<div class="pv-donut"><div class="mid"><svg viewBox="0 0 120 120" aria-hidden="true">{ring}{"".join(segs)}'
             f'</svg><div class="c"><b>{centre}</b><small>{esc(label)}</small></div></div><ul>{"".join(legend)}</ul></div>')
+
+
+def camera_placeholder(exercise, view, hint):
+    """16:9 camera area shown while the camera is off: the exercise's start pose (still) inside a whole-body frame
+    guide, a floor line where the feet go, and the main placement hint. Inline SVG + CSS only."""
+    wide = exercise == "push_up"
+    return (f'<div class="pv-camoff" role="img" aria-label="Camera off. {esc(hint)}">'
+            f'<div class="pv-guide{" wide" if wide else ""}"><span class="tag">Whole body inside this frame</span>'
+            f'{figure(exercise, "static")}</div><div class="pv-floor"></div>'
+            f'<div class="pv-camcap"><b>Camera off</b><span>{esc(view)} · {esc(hint)}</span></div></div>')

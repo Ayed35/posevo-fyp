@@ -30,15 +30,33 @@ header[data-testid="stHeader"]{background:transparent}
 .pv-hero{font-family:'Barlow Condensed';font-weight:800;font-size:72px;line-height:.95;text-transform:uppercase;margin:18px 0}
 .pv-title{font-family:'Barlow Condensed';font-weight:800;font-size:56px;line-height:1;text-transform:uppercase;margin:4px 0 18px}
 .pv-muted{color:#A7AFBA;font-size:15px}
+:root{--ease-out:cubic-bezier(.23,1,.32,1)}
 .pv-card{background:#14171C;border:1px solid #22262E;border-radius:16px;padding:20px;margin-bottom:14px;
-  animation:fu .5s cubic-bezier(.2,.8,.2,1) backwards;transition:border-color .25s,transform .25s}
-.pv-card:hover{border-color:#3A404B;transform:translateY(-2px)}
+  animation:fu .3s var(--ease-out) backwards}
 .pv-card.still,.pv-stat.still{animation:none}
-.pv-card.still:hover{transform:none}
-.pv-card h4{font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:700;color:#A7AFBA;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px}
-.pv-ex{background:#14171C;border:1px solid #22262E;border-radius:20px;padding:22px;min-height:352px;
-  transition:transform .25s,box-shadow .25s,border-color .25s;animation:fu .6s cubic-bezier(.2,.8,.2,1) backwards}
-.pv-ex:hover{transform:translateY(-6px);box-shadow:0 18px 40px -12px rgba(200,245,66,.4);border-color:#C8F542}
+.pv-card h4,.pv-h4{font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:700;color:#A7AFBA;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px}
+/* keyed containers (st.container(key=...) -> class st-key-<key>): cards that hold real widgets */
+[class*="st-key-card-"],[class*="st-key-excard-"]{background:#14171C;border:1px solid #22262E;border-radius:16px;
+  padding:20px;animation:fu .3s var(--ease-out) backwards}
+[class*="st-key-card-"] [data-testid="stForm"]{background:none;border:none;padding:0}
+/* exercise card: the whole card is the Start button (the button's ::after covers the card) */
+[class*="st-key-excard-"]{border-radius:20px;padding:22px;position:relative;
+  transition:border-color .2s ease,box-shadow .2s ease,transform .2s var(--ease-out)}
+[class*="st-key-excard-"] [data-testid="stElementContainer"],[class*="st-key-excard-"] .stButton,
+[class*="st-key-excard-"] .stButton>div,[class*="st-key-excard-"] .stButton button{position:static}
+[class*="st-key-excard-"] .stButton button::after{content:"";position:absolute;inset:0;border-radius:20px}
+/* press feedback on the card, never on its button: a transform on the button would make it the containing block of
+   ::after, the overlay would shrink mid-click and the click would be lost */
+[class*="st-key-excard-"] .stButton button:active{transform:none}
+[class*="st-key-excard-"]:active{transform:scale(.985)}
+[class*="st-key-excard-"]:has(button:focus-visible){outline:2px solid #C8F542;outline-offset:2px}
+@media (hover:hover) and (pointer:fine){
+  [class*="st-key-excard-"]:hover{border-color:#C8F542;box-shadow:0 14px 34px -14px rgba(200,245,66,.45);transform:translateY(-2px)}}
+.pv-ex{min-height:334px;display:flex;flex-direction:column}
+.pv-ex .pv-tag{margin-top:auto;align-self:flex-start}
+.pv-ex .pv-muted{margin-bottom:12px}
+/* camera off: the component (still mounted, so Start works) is hidden; the 16:9 placeholder shows instead */
+.st-key-pv-cam:has(.pv-camoff) [data-testid="stElementContainer"]:has(iframe){display:none}
 .pv-ex .name{font-family:'Barlow Condensed';font-weight:800;font-size:34px;text-transform:uppercase;line-height:1}
 .pv-tag{display:inline-block;margin-top:12px;border:1px solid #2E333C;border-radius:999px;padding:4px 10px;font-size:12px;color:#A7AFBA}
 .pv-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:#0E1116;margin-bottom:8px;font-size:15px}
@@ -51,9 +69,9 @@ header[data-testid="stHeader"]{background:transparent}
 .pv-legend{display:flex;gap:16px;font-size:12px;color:#A7AFBA;margin-top:12px;flex-wrap:wrap}
 .pv-bar{height:8px;border-radius:99px;background:#0E1116;overflow:hidden;margin-top:8px}
 .pv-bar div{height:100%;border-radius:99px;transform-origin:left;animation:growx 1.2s cubic-bezier(.2,.8,.2,1) both}
-.pv-stat{background:#14171C;border:1px solid #22262E;border-radius:16px;padding:18px 20px;animation:fu .6s cubic-bezier(.2,.8,.2,1) backwards;margin-bottom:12px;
-  transition:border-color .25s,transform .25s}
-.pv-stat:hover{border-color:#3A404B;transform:translateY(-2px)}
+.pv-stat{background:#14171C;border:1px solid #22262E;border-radius:16px;padding:18px 20px;animation:fu .3s var(--ease-out) backwards;margin-bottom:12px}
+.pv-stat .sub{font-size:13px;color:#A7AFBA;margin-top:8px}
+.pv-sev{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-right:10px}
 .pv-stat .k{font-size:12px;font-weight:700;color:#A7AFBA;text-transform:uppercase;letter-spacing:1px}
 .pv-stat .v{font-family:'Barlow Condensed';font-weight:800;font-size:56px;line-height:1;margin-top:6px}
 .pv-stat .v.small{font-size:30px;line-height:1.2}
@@ -66,15 +84,19 @@ header[data-testid="stHeader"]{background:transparent}
 .pv-table th{text-align:left;font-size:12px;color:#A7AFBA;text-transform:uppercase;letter-spacing:1px;padding:8px 10px;border-bottom:1px solid #22262E}
 .pv-table td{padding:12px 10px;border-bottom:1px solid #1B1F26;transition:background .2s}
 .pv-table tr:hover td{background:#0E1116}
-.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{border-radius:12px;min-height:46px;font-weight:600;
-  border:1px solid #2E333C;background:#14171C;color:#F2F4F7;transition:transform .2s,box-shadow .2s;width:100%}
-.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{transform:translateY(-2px);border-color:#C8F542;color:#F2F4F7}
+.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button,[data-testid="stPopoverButton"]{border-radius:12px;min-height:46px;font-weight:600;
+  border:1px solid #2E333C;background:#14171C;color:#F2F4F7;transition:transform .16s var(--ease-out),border-color .15s ease,box-shadow .2s ease;
+  white-space:nowrap}
+.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover,[data-testid="stPopoverButton"]:hover{border-color:#C8F542;color:#F2F4F7}
+.stButton>button:active,.stDownloadButton>button:active,.stFormSubmitButton>button:active{transform:scale(.97)}
 .stButton>button[kind="primary"],.stFormSubmitButton>button[kind="primaryFormSubmit"]{background:#C8F542;color:#0B0D10;border:none;font-weight:800}
 .stButton>button[kind="primary"]:hover,.stFormSubmitButton>button[kind="primaryFormSubmit"]:hover{box-shadow:0 10px 30px -6px rgba(200,245,66,.7);color:#0B0D10}
 .stButton>button:disabled{opacity:.4;transform:none}
+.stButton>button[kind="tertiary"]{background:none;border-color:transparent;color:#A7AFBA}
+.stButton>button[kind="tertiary"]:hover{color:#F2F4F7;border-color:#2E333C}
 [data-testid="stForm"]{background:#14171C;border:1px solid #22262E;border-radius:16px;padding:20px}
 .stTextInput input{background:#0E1116}
-@keyframes fu{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fu{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes growx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes growy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
@@ -124,29 +146,31 @@ def go(page, **kw):
 
 
 def top_bar(user, active):
-    """Logo + navigation (UI_SPEC). Users: Workout, My progress, Account. Admins: Users, Exercises & messages,
-    Workout, Account."""
+    """Logo + navigation (UI_SPEC), the buttons grouped on the right. Users: Workout, My progress, Account.
+    Admins: Users, Settings (exercises, sensitivity, messages), Workout, Account."""
     if user.is_admin:
-        items = [("admin_users", "Users"), ("admin_settings", "Exercises & messages"), ("home", "Workout"),
-                 ("account", "Account")]
+        items = [("admin_users", "Users"), ("admin_settings", "Settings"), ("home", "Workout"), ("account", "Account")]
     else:
         items = [("home", "Workout"), ("progress", "My progress"), ("account", "Account")]
-    cols = st.columns([2.2] + [1.1] * len(items) + [1])
+    logo, nav = st.columns([1, 3], vertical_alignment="center")
     badge = "<small>ADMIN</small>" if user.is_admin else ""
-    cols[0].markdown(f'<div class="pv-logo">POSEVO{badge}</div>', unsafe_allow_html=True)
-    for col, (page, label) in zip(cols[1:], items):
-        if col.button(label, key=f"nav-{page}", type="primary" if page == active else "secondary"):
-            go(page)
-    if cols[-1].button("Sign out", key="nav-signout"):
-        sign_out()
-        st.rerun()
+    logo.markdown(f'<div class="pv-logo">POSEVO{badge}</div>', unsafe_allow_html=True)
+    with nav, st.container(horizontal=True, horizontal_alignment="right", gap="small", key="topnav"):
+        for page, label in items:
+            if st.button(label, key=f"nav-{page}", type="primary" if page == active else "secondary"):
+                go(page)
+        if st.button("Sign out", key="nav-signout", type="tertiary"):
+            sign_out()
+            st.rerun()
 
 
-def stat(col, key, value, extra="", small=False, delay=0.0):
-    """A stat card; whole numbers count up from 0 (ui_motion.count_up, the real number stays in the text)."""
+def stat(col, key, value, extra="", small=False, delay=0.0, sub=""):
+    """A stat card; whole numbers count up from 0 (ui_motion.count_up, the real number stays in the text).
+    sub = one short line under the number (e.g. how the number is made up)."""
     shown = count_up(value, delay + 0.1) if isinstance(value, int) and not isinstance(value, bool) else esc(value)
+    line = f'<div class="sub">{esc(sub)}</div>' if sub else ""
     col.markdown(f'<div class="pv-stat" style="animation-delay:{delay:.2f}s"><div class="k">{esc(key)}</div>'
-                 f'<div class="v{" small" if small else ""}">{shown}<small>{esc(extra)}</small></div></div>',
+                 f'<div class="v{" small" if small else ""}">{shown}<small>{esc(extra)}</small></div>{line}</div>',
                  unsafe_allow_html=True)
 
 
@@ -154,5 +178,5 @@ def page_fade(page):
     """Light fade-in when the PAGE changes, not on every rerun: the animation name contains the page name, so it
     restarts only when the name changes (a rerun of the same page keeps the same name, nothing replays)."""
     name = "pv-in-" + "".join(c for c in page if c.isalnum() or c == "_")
-    st.markdown(f'<style>[data-testid="stMainBlockContainer"]{{animation:{name} .45s cubic-bezier(.2,.8,.2,1) backwards}}'
-                f'@keyframes {name}{{from{{opacity:0;transform:translateY(8px)}}}}</style>', unsafe_allow_html=True)
+    st.markdown(f'<style>[data-testid="stMainBlockContainer"]{{animation:{name} .2s ease-out backwards}}'
+                f'@keyframes {name}{{from{{opacity:0}}}}</style>', unsafe_allow_html=True)
