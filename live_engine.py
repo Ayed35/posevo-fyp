@@ -27,6 +27,13 @@ rep windows where the live stream allows it. Checks whose value is a running ext
 lean) can fire DURING the rep, as soon as the value crosses the threshold; the others fire when the
 rep (or the incomplete movement) ends. Every message text comes from feedback_messages.py.
 
+Resolution (finding 6, 6 Dec 2026): the size of the frames that reach Python is chosen by the browser's
+WebRTC encoder, not by the camera (a 1280x720 source arrived as 640x360), and the encoder can change it
+during a set. Pixel lengths then change with it and the +-30% bone-length check (decision 8) rejected
+every angle. update() therefore scales every frame's landmarks to a fixed frame height (REF_HEIGHT,
+uniform x/y scaling: angles unchanged) before anything else; references and live lengths are in these
+units, whatever the resolution.
+
 For tests and offline replay, use_offline_references(frames) skips the body check and uses the
 references of the calibration scripts (video medians), so recorded videos can be replayed and the
 counts compared with 07_rep_counter_test.py.
@@ -56,6 +63,7 @@ BODY = ("shoulder", "hip", "ankle")
 SIDE_JOINTS = ("shoulder", "elbow", "wrist", "hip", "knee", "ankle")
 
 CHECK_HOLD_S = 1.0        # body check items must pass this long in a row (still) -> countdown
+REF_HEIGHT = 720.0        # landmarks scaled to this frame height (resolution-independent lengths)
 COUNTDOWN_S = 3.0         # 3-2-1, then the set starts by itself
 STILL_MAX_SHIFT = 0.35    # "still": mid-hip moves less than this x torso length from where the hold began
 STILL_MAX_SCALE = 0.15    # ... and the torso length (distance to the camera) changes less than this
@@ -664,6 +672,20 @@ def body_check(exercise, frame, width, height, n_people=1):
     return items
 
 
+def to_ref_height(frame, width, height):
+    """Landmarks (pixels of a width x height frame) scaled uniformly to a frame REF_HEIGHT high.
+    Returns (frame, width, height) in those units. Angles do not change; lengths no longer depend on
+    the resolution the browser happens to send."""
+    s = REF_HEIGHT / float(height)
+    if frame is not None and s != 1.0:
+        frame = {k: (p[0] * s, p[1] * s, *p[2:]) for k, p in frame.items()}
+    return frame, (None if width is None else width * s), REF_HEIGHT
+
+
+def _size_text(size):
+    return "?" if size is None else f"{size[0]}x{size[1]}"
+
+
 def _centre_and_torso(frame):
     """Mid-hip point and torso length (mid-shoulder to mid-hip), both body sides averaged."""
     mid = lambda j: ((frame[f"l_{j}"][0] + frame[f"r_{j}"][0]) / 2, (frame[f"l_{j}"][1] + frame[f"r_{j}"][1]) / 2)
@@ -726,6 +748,8 @@ class LiveEngine:
         self.countdown = None         # seconds left in the 3-2-1 countdown (ready phase), else None
         self._number = None           # last countdown number announced
         self.check_side = None        # body side chosen at the body check (diagnostics)
+        self.size = None              # (width, height) in pixels of the current camera frame
+        self.check_size = None        # frame size when the references were measured (diagnostics)
         self._reset_live()
 
     @property
@@ -756,11 +780,16 @@ class LiveEngine:
         self.valid = []               # per live frame: counter angle measured (1) or not (0)
         self.eval_errors = []         # (frame, rep number, error text) of rep evaluations that raised
         self.live_lengths = []        # per live frame: bone lengths of the counter joint when visible
+        self.sizes = []               # per live frame: camera frame size (width, height) in pixels
 
     # ----- setup
 
     def update(self, frame, width=None, height=None, n_people=1):
-        """One camera frame. frame = landmarks dict or None. Returns a FrameResult."""
+        """One camera frame. frame = landmarks dict (pixels of a width x height image) or None.
+        With a height, the landmarks are first scaled to REF_HEIGHT (finding 6). Returns a FrameResult."""
+        if height:
+            self.size = (int(round(width)), int(round(height))) if width else (None, int(round(height)))
+            frame, width, height = to_ref_height(frame, width, height)
         if self.phase in ("check", "ready"):
             return self._update_check(frame, width, height, n_people)
         return self._update_live(frame)
@@ -773,6 +802,7 @@ class LiveEngine:
             return False
         self.an.refs = refs
         self.check_side = self.an.side
+        self.check_size = self.size
         return True
 
     def _update_check(self, frame, width, height, n_people):
@@ -828,9 +858,12 @@ class LiveEngine:
         self.phase, self.countdown, self._number = "live", None, None
         self._reset_live()
 
-    def use_offline_references(self, frames):
+    def use_offline_references(self, frames, height=None):
         """Replay / tests: skip the body check, references from the whole recorded video as in the
-        calibration scripts (07, 08, 11, 12)."""
+        calibration scripts (07, 08, 11, 12). height: the video's frame height when the frames will then
+        be passed to update() WITH their size (scaled to REF_HEIGHT): the references are scaled the same way."""
+        if height:
+            frames = [to_ref_height(f, None, height)[0] for f in frames]
         if self.exercise == "shoulder":
             from pose_utils import relabel_by_x
             frames = relabel_by_x(frames)
@@ -871,6 +904,7 @@ class LiveEngine:
         pose_ok = self.an.pose_ok(frame)
         measured = raw.get(self.an.counter_key) is not None
         self.valid.append(int(measured))
+        self.sizes.append(self.size)
         joint = self.an.angle_joint
         if joint is not None and frame is not None and \
                 min(frame[f"{joint[0]}_{j}"][2] for j in joint[1]) >= VIS_THRESHOLD:
@@ -1012,6 +1046,10 @@ class LiveEngine:
         n = max(1, int(round(block_s * self.fps)))
         v = self.valid
         blocks = [round(100 * sum(v[i:i + n]) / len(v[i:i + n])) for i in range(0, len(v), n)]
+        size_blocks = []                  # camera frame size per block; "a>b" when it changed in the block
+        for i in range(0, len(self.sizes), n):
+            seen = list(dict.fromkeys(_size_text(x) for x in self.sizes[i:i + n]))
+            size_blocks.append(">".join(seen))
         joint = self.an.angle_joint
         ref = self.an.refs.get(joint[1]) if joint is not None and isinstance(self.an.refs, dict) else None
         live = np.median(self.live_lengths, axis=0) if self.live_lengths else None
@@ -1019,7 +1057,9 @@ class LiveEngine:
                 "counter_state": self.counter.state, "incomplete": self.incomplete_count,
                 "eval_errors": len(self.eval_errors), "reasons": dict(self.reasons),
                 "valid_pct_per_block": blocks, "check_side": self.check_side,
-                # counter-joint bone lengths (px): reference from the body check vs median over the set
+                "check_frame_size": None if self.check_size is None else _size_text(self.check_size),
+                "frame_size_per_block": size_blocks,
+                # counter-joint bone lengths (in REF_HEIGHT units): reference from the check vs median over the set
                 "ref_lengths": None if ref is None else [round(float(x)) for x in ref],
                 "live_lengths_median": None if live is None else [round(float(x)) for x in live]}
 

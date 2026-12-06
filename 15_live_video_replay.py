@@ -52,7 +52,11 @@ def replay_video(exercise, path, fps=30.0, verbose=True, skip_check=False):
     proc = camera.PosevoProcessor(exercise, "standard", player=None)
     if skip_check:
         proc.engine.fps = fps
-        proc.engine.use_offline_references(_offline_frames(path))
+        cap0 = cv2.VideoCapture(str(path))
+        height = cap0.get(cv2.CAP_PROP_FRAME_HEIGHT)
+        cap0.release()
+        # recv() passes the frame size, so the engine scales landmarks to REF_HEIGHT: same for the references
+        proc.engine.use_offline_references(_offline_frames(path), height=height)
         proc.started_at = clock.monotonic()
     cap = cv2.VideoCapture(str(path))
     n, live_frames, error, last = 0, 0, None, 0

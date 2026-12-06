@@ -24,7 +24,12 @@ PULSE_S = 0.35     # rep counter "pop" after a counted rep (drawing only)
 FLASH_S = 0.5      # lime frame border after a clean rep (drawing only)
 GO_S = 0.8         # "GO" stays on the video this long after the countdown (drawing only)
 RTC_CONFIGURATION = {"iceServers": []}   # localhost only, no external STUN/TURN server (decision 31)
-MEDIA_CONSTRAINTS = {"video": {"width": {"ideal": 1280}, "height": {"ideal": 720}, "frameRate": {"ideal": 30}},
+# One requested camera resolution (ideal = never fails on a camera that cannot do it). This fixes the CAPTURE
+# only: the browser's WebRTC encoder still chooses the size it sends (a 1280x720 source arrived as 640x360 in
+# Chromium) and may change it during a set (finding 6). The engine does not depend on it: live_engine scales
+# every frame's landmarks to a fixed height (REF_HEIGHT) before the bone-length check.
+MEDIA_CONSTRAINTS = {"video": {"width": {"ideal": 1280}, "height": {"ideal": 720}, "aspectRatio": {"ideal": 16 / 9},
+                               "frameRate": {"ideal": 30}},
                      "audio": False}
 
 

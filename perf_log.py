@@ -45,7 +45,9 @@ LIVE_DIAG = OUTPUT_DIR / "live_diag.csv"
 DIAG_FIELDS = ["timestamp", "exercise", "frames", "reps", "rep_end_frames", "counter_state", "incomplete",
                "eval_errors", "frame_errors", "reasons", "valid_pct_per_block",
                # 6 Dec 2026: side and counter-joint bone lengths (px), body-check reference vs median in the set
-               "check_side", "ref_lengths", "live_lengths_median"]
+               "check_side", "ref_lengths", "live_lengths_median",
+               # finding 6: camera frame size (pixels) at the body check and per 5 s block ("a>b" = changed)
+               "check_frame_size", "frame_size_per_block"]
 
 
 def append_diag(exercise, diag, path=LIVE_DIAG, now=None):
