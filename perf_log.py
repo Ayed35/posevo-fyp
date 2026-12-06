@@ -43,7 +43,9 @@ def append_perf(row, path=PERF_LOG):
 
 LIVE_DIAG = OUTPUT_DIR / "live_diag.csv"
 DIAG_FIELDS = ["timestamp", "exercise", "frames", "reps", "rep_end_frames", "counter_state", "incomplete",
-               "eval_errors", "frame_errors", "reasons", "valid_pct_per_block"]
+               "eval_errors", "frame_errors", "reasons", "valid_pct_per_block",
+               # 6 Dec 2026: side and counter-joint bone lengths (px), body-check reference vs median in the set
+               "check_side", "ref_lengths", "live_lengths_median"]
 
 
 def append_diag(exercise, diag, path=LIVE_DIAG, now=None):
@@ -53,6 +55,11 @@ def append_diag(exercise, diag, path=LIVE_DIAG, now=None):
     for k in DIAG_FIELDS[2:]:
         v = diag.get(k)
         row[k] = json.dumps(v) if isinstance(v, (dict, list)) else v
+    if path.exists():                      # older header (fewer columns): keep that file, start a new one
+        with open(path, newline="") as f:
+            header = next(csv.reader(f), [])
+        if header != DIAG_FIELDS:
+            path.rename(path.with_name(f"{path.stem}_old_{len(header)}cols{path.suffix}"))
     new = not path.exists()
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", newline="") as f:

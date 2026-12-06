@@ -31,7 +31,7 @@ BEEP_RATE = 22050
 def all_messages():
     """Every text the app can speak: corrections, incomplete-movement messages, good rep, setup ready."""
     texts = {t for items in fm.CORRECTIONS.values() for t, _ in items.values()}
-    return sorted(texts | {fm.GOOD_REP, fm.SETUP["ready"]})
+    return sorted(texts | {fm.GOOD_REP, fm.SETUP["ready"]} | set(fm.COUNTDOWN.values()))
 
 
 def clip_path(text):

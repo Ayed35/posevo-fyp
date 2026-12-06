@@ -22,6 +22,7 @@ from perf_log import append_diag, append_perf, perf_row
 BANNER_S = 2.5     # a feedback banner stays this long
 PULSE_S = 0.35     # rep counter "pop" after a counted rep (drawing only)
 FLASH_S = 0.5      # lime frame border after a clean rep (drawing only)
+GO_S = 0.8         # "GO" stays on the video this long after the countdown (drawing only)
 RTC_CONFIGURATION = {"iceServers": []}   # localhost only, no external STUN/TURN server (decision 31)
 MEDIA_CONSTRAINTS = {"video": {"width": {"ideal": 1280}, "height": {"ideal": 720}, "frameRate": {"ideal": 30}},
                      "audio": False}
@@ -45,7 +46,7 @@ class PosevoProcessor(VideoProcessorBase):
         self._banner_t0 = 0.0     # when the current banner appeared (slide-in)
         self._count_t = -1e9      # when the counter last went up (pulse)
         self._flash_t = -1e9      # when the last clean rep was evaluated (frame flash)
-        self._said_ready = False
+        self._go_t = -1e9         # when the countdown reached "Go" (auto start)
         self.latency_ms = deque(maxlen=300)     # processing time per frame, recent (display)
         self.live_ms = []         # processing time of every frame of the set (live, not paused): perf_log
         self._logged = False
@@ -118,28 +119,30 @@ class PosevoProcessor(VideoProcessorBase):
         lm, n_people = self.pose.detect(img)
         with self.lock:
             eng = self.engine
+            if eng.phase in ("check", "ready") and fps > 5:
+                eng.fps = fps     # hold time, countdown, filters and min rep time use the real camera rate
             if self.start_requested and eng.phase == "ready":
-                if fps > 5:
-                    eng.fps = fps            # filters and min rep time use the real camera rate
-                eng.start()
-                self.start_requested = False
-                self.started_at = time.monotonic()
+                eng.start()       # manual "Start workout": no countdown
+            self.start_requested = False
             res = None
             n_before, q_before = eng.counter.count, len(eng.rep_quality)
             if not (self.paused and eng.phase == "live"):
                 res = eng.update(lm, w, h, n_people)
             now = time.monotonic()
+            if eng.phase == "live" and self.started_at is None:
+                self.started_at = now        # set started (countdown "Go" or manual start)
             # drawing effects only: read the engine's results, never change them
             if eng.phase == "live" and eng.counter.count > n_before:
                 self._count_t = now
             if eng.phase == "live" and len(eng.rep_quality) > q_before and eng.rep_quality[-1] in ("good", "advice"):
                 self._flash_t = now       # clean rep (decision 35: no correction)
             if res is not None:
-                if res.phase == "ready" and not self._said_ready:
-                    self._said_ready = True
-                    self._speak(fm.SETUP["ready"])
                 for ev in res.events:
-                    if ev.kind in ("correction", "incomplete"):
+                    if ev.kind in ("countdown", "go"):
+                        self._speak(ev.text)          # "3", "2", "1", "Go" (same audio queue)
+                        if ev.kind == "go":
+                            self._go_t = now
+                    elif ev.kind in ("correction", "incomplete"):
                         label = fm.CHECK_LABELS[self.exercise].get(ev.criterion, "")
                         reason = f"{fm.SEVERITY_LABELS[ev.severity]} · {label}"
                         self._banner = (ev.text, ev.severity, reason, now + BANNER_S)
@@ -153,18 +156,21 @@ class PosevoProcessor(VideoProcessorBase):
             highlight = res.highlight if (res is not None and live) else []
             angle = res.angle if res is not None else None
             hint = None if live else (res.hint if res is not None else None)
+            countdown = eng.countdown if eng.phase == "ready" else None
             self.snapshot = {"phase": eng.phase, "count": eng.counter.count if live else 0,
                              "checks": dict(res.checks) if res is not None and not live else {},
                              "hint": hint, "fps": fps, "progress": eng.check_progress,
                              "check_state": dict(eng.check_state) if live else {},
                              "rep_quality": list(eng.rep_quality) if live else [],
-                             "banner": banner[:3] if banner else None, "paused": self.paused}
+                             "banner": banner[:3] if banner else None, "paused": self.paused,
+                             "countdown": countdown}
         draw_skeleton(img, lm, highlight)
         draw_hud(img, exercise=self.exercise, fps=fps, count=eng.counter.count if live else None,
                  banner=banner[:3] if banner else None, angle=angle, lm=lm, hint=hint, paused=self.paused,
                  phase=eng.phase, pulse=max(0.0, 1 - (now - self._count_t) / PULSE_S),
                  flash=max(0.0, 1 - (now - self._flash_t) / FLASH_S) if live else 0.0,
-                 banner_age=now - self._banner_t0 if banner else None)
+                 banner_age=now - self._banner_t0 if banner else None, countdown=countdown,
+                 go=max(0.0, 1 - (now - self._go_t) / GO_S) if live else 0.0)
         ms = 1000 * (time.perf_counter() - t0)
         self.latency_ms.append(ms)
         if live and not self.paused:

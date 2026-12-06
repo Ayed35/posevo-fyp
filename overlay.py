@@ -1,7 +1,8 @@
 """Drawing on the camera frame (UI_SPEC: live workout screen). Skeleton with OpenCV: correct limbs lime,
 limbs of the current error orange (pulsing); angle label at the key joint; exercise chip and
 "LIVE · FPS · Local" top left; big rep counter top right; feedback banner at the bottom (orange =
-correction, yellow = advice, lime = good rep). Text with PIL and the fonts in static/fonts (offline).
+correction, yellow = advice, lime = good rep); after the body check a big 3-2-1 countdown in the centre,
+then "GO" (auto start). Text with PIL and the fonts in static/fonts (offline).
 Status is never colour only: the banner also says "Correction" / "Advice" (UI_SPEC)."""
 import math
 import time
@@ -93,13 +94,25 @@ def _ease_out(t):
     return 1 - (1 - t) ** 3
 
 
+def _disc(d, w, h, s, text, grow, fill, ring, colour):
+    """Big centred disc with one word or number in the display font (countdown / GO)."""
+    r = int(120 * s * grow)
+    cx, cy = w // 2, h // 2
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=fill, outline=ring, width=max(2, int(6 * s)))
+    fnt = font("display", int((150 if len(text) == 1 else 110) * s * grow))
+    l, t, rr, b = d.textbbox((0, 0), text, font=fnt)
+    d.text((cx - (rr - l) / 2 - l, cy - (b - t) / 2 - t), text, font=fnt, fill=colour)
+
+
 def draw_hud(img, *, exercise, fps, count=None, banner=None, angle=None, lm=None, hint=None, paused=False,
-             phase="live", pulse=0.0, flash=0.0, banner_age=None):
+             phase="live", pulse=0.0, flash=0.0, banner_age=None, countdown=None, go=0.0):
     """Text layer (in place on the BGR image). banner = (text, severity, reason) or None;
     angle = (landmark name, label, degrees) or None; hint = setup instruction (check phase).
     Short event effects only (no continuous motion on the video): pulse 1 -> 0 = the rep counter was just
     incremented (number grows, then settles); flash 1 -> 0 = a clean rep (lime frame border that thins out);
-    banner_age = seconds since the banner appeared (slides up during its first 0.25 s)."""
+    banner_age = seconds since the banner appeared (slides up during its first 0.25 s).
+    countdown = seconds left before the set starts by itself (big number, pops in for 0.25 s each second);
+    go 1 -> 0 = the countdown just reached "Go" (lime disc with GO, fades by shrinking)."""
     h, w = img.shape[:2]
     s = w / 1280
     pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
@@ -132,6 +145,13 @@ def draw_hud(img, *, exercise, fps, count=None, banner=None, angle=None, lm=None
         d.text((x0 + (bw - tb[2]) / 2, m + 14 * s), "REPS", font=lab, fill=MUTED)
         ny = m + 30 * s + 4 * s
         d.text((x0 + (bw - (nb[2] - nb[0])) / 2 - nb[0], ny - nb[1]), str(count), font=num, fill=LIME)
+    # centre: countdown 3-2-1, then GO
+    if countdown is not None and countdown > 0:
+        number = math.ceil(countdown)
+        pop = max(0.0, 1 - (number - countdown) / 0.25)          # first 0.25 s of each number
+        _disc(d, w, h, s, str(number), grow=1 + 0.25 * pop ** 2, fill=BG, ring=LIME, colour=LIME)
+    elif go > 0:
+        _disc(d, w, h, s, "GO", grow=0.85 + 0.15 * go, fill=LIME, ring=LIME, colour=BG)
     # bottom banner (feedback) or setup hint
     if banner is not None:
         text, severity, reason = banner

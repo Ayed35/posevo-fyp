@@ -6,12 +6,18 @@ Output per frame: a FrameResult with the phase, the rep count, new events (rep c
 incomplete movement) for the banner and the audio, the joint angle to draw and the limbs to colour.
 
 Phases:
-  check -> ready -> live
+  check -> ready (3-2-1 countdown) -> live
   check: the mandatory pre-exercise body check (decision 9): key landmarks visible, whole body inside
          the image, one person, side-on (or facing the camera for the shoulder press), start position.
-         When every item passes for CHECK_HOLD_S in a row, the reference bone lengths are the median
-         over those frames (decision 8: the live reference for the +-30% bone-length check).
-  ready: the check passed; the app enables "Start workout".
+         The person must also stand STILL (hips and torso size stay where the hold began: the place
+         where the references are measured is the place where the set is done). When every item passes
+         for CHECK_HOLD_S in a row, the reference bone lengths are the median over those frames
+         (decision 8: the live reference for the +-30% bone-length check).
+  ready: the check passed; a 3-2-1 countdown runs (auto start, 6 Dec 2026). Every frame is still
+         checked: if any item fails or the person moves, the countdown is cancelled (back to check).
+         At "Go" the references are measured AGAIN over all hold + countdown frames and the set starts
+         by itself. "Start workout" (manual) starts it straight away. auto_start=False = the old
+         behaviour (wait for start()).
   live:  each frame -> check_angle (visibility, bone length, vertical order, range) -> OnlineAngleFilter
          per value -> RepCounter -> per-rep checks with the FINAL thresholds in outputs/*_thresholds.json.
 
@@ -49,7 +55,10 @@ ELBOW = ("shoulder", "elbow", "wrist")
 BODY = ("shoulder", "hip", "ankle")
 SIDE_JOINTS = ("shoulder", "elbow", "wrist", "hip", "knee", "ankle")
 
-CHECK_HOLD_S = 2.0        # body check items must pass this long in a row
+CHECK_HOLD_S = 1.0        # body check items must pass this long in a row (still) -> countdown
+COUNTDOWN_S = 3.0         # 3-2-1, then the set starts by itself
+STILL_MAX_SHIFT = 0.35    # "still": mid-hip moves less than this x torso length from where the hold began
+STILL_MAX_SCALE = 0.15    # ... and the torso length (distance to the camera) changes less than this
 HISTORY_S = 30.0          # per-frame values kept for the rep windows
 HIGHLIGHT_S = 2.5         # limbs of the last error stay orange this long
 SIDE_MAX_RATIO = 0.45     # side view: shoulder-to-shoulder distance / torso length below this
@@ -122,7 +131,7 @@ def fails(value, threshold):
 
 @dataclass
 class Event:
-    kind: str                  # 'rep' | 'correction' | 'incomplete'
+    kind: str                  # 'rep' | 'correction' | 'incomplete' | 'countdown' | 'go' | 'countdown_cancel'
     text: str                  # what the banner shows and the audio says
     severity: str              # 'good' | 'advice' | 'warning'
     criterion: str = None
@@ -655,6 +664,22 @@ def body_check(exercise, frame, width, height, n_people=1):
     return items
 
 
+def _centre_and_torso(frame):
+    """Mid-hip point and torso length (mid-shoulder to mid-hip), both body sides averaged."""
+    mid = lambda j: ((frame[f"l_{j}"][0] + frame[f"r_{j}"][0]) / 2, (frame[f"l_{j}"][1] + frame[f"r_{j}"][1]) / 2)
+    hip, sh = mid("hip"), mid("shoulder")
+    return hip, max(math.dist(hip, sh), 1e-6)
+
+
+def still(anchor, frame):
+    """True if the person in `frame` is where they were in `anchor` (first frame of the hold): the hips
+    moved less than STILL_MAX_SHIFT torso lengths and the torso size changed less than STILL_MAX_SCALE."""
+    if anchor is None or frame is None:
+        return True
+    (h0, t0), (h1, t1) = _centre_and_torso(anchor), _centre_and_torso(frame)
+    return math.dist(h0, h1) / t0 < STILL_MAX_SHIFT and abs(t1 / t0 - 1) < STILL_MAX_SCALE
+
+
 def start_pose_ok(exercise, frame, side):
     if exercise == "shoulder":
         return True
@@ -686,18 +711,26 @@ def check_hint(exercise, items):
 # ---------------------------------------------------------------- engine
 
 class LiveEngine:
-    def __init__(self, exercise, fps=30.0, sensitivity="standard", thresholds=None, sparse=True):
-        """sparse: squat and lunge checks on 16 resampled frames per rep, as the ALEX calibration (default)."""
+    def __init__(self, exercise, fps=30.0, sensitivity="standard", thresholds=None, sparse=True, auto_start=True):
+        """sparse: squat and lunge checks on 16 resampled frames per rep, as the ALEX calibration (default).
+        auto_start: after the body check, count down 3-2-1 and start the set by itself (default)."""
         self.exercise = exercise
         self.cfg = EXERCISES[exercise]
         self.fps = float(fps)
         self.thr = thresholds or load_thresholds(exercise, sensitivity)
         self.an = ANALYSES[exercise](exercise, self.thr, sparse)
+        self.auto_start = auto_start
         self.phase = "check"
         self._check_frames = []
-        self._check_needed = max(1, int(round(CHECK_HOLD_S * self.fps)))
         self.check_progress = 0.0
+        self.countdown = None         # seconds left in the 3-2-1 countdown (ready phase), else None
+        self._number = None           # last countdown number announced
+        self.check_side = None        # body side chosen at the body check (diagnostics)
         self._reset_live()
+
+    @property
+    def _check_needed(self):
+        return max(1, int(round(CHECK_HOLD_S * self.fps)))
 
     def _reset_live(self):
         self.counter = RepCounter(self.cfg["rep_down"], self.cfg["rep_up"], self.fps,
@@ -722,6 +755,7 @@ class LiveEngine:
         self.reasons = Counter()      # per live frame: reason of the counter angle ('ok', 'bone_length', ...)
         self.valid = []               # per live frame: counter angle measured (1) or not (0)
         self.eval_errors = []         # (frame, rep number, error text) of rep evaluations that raised
+        self.live_lengths = []        # per live frame: bone lengths of the counter joint when visible
 
     # ----- setup
 
@@ -731,34 +765,67 @@ class LiveEngine:
             return self._update_check(frame, width, height, n_people)
         return self._update_live(frame)
 
+    def _measure(self, frames):
+        """Side and reference bone lengths from body-check frames; True if every reference was measured."""
+        self.an.side = best_side(frames, SIDE_JOINTS)
+        refs = self.an.measure_refs(frames)
+        if not _refs_complete(refs):
+            return False
+        self.an.refs = refs
+        self.check_side = self.an.side
+        return True
+
     def _update_check(self, frame, width, height, n_people):
         items = body_check(self.exercise, frame, width, height, n_people)
         ok = all(items.values())
-        if ok:
+        anchor = self._check_frames[0] if self._check_frames else None
+        events = []
+        if ok and still(anchor, frame):
             self._check_frames.append(frame)
-        elif self.phase == "check":
-            self._check_frames = []
-        if self.phase == "check" and len(self._check_frames) >= self._check_needed:
-            self.an.side = best_side(self._check_frames[-self._check_needed:], SIDE_JOINTS)
-            refs = self.an.measure_refs(self._check_frames[-self._check_needed:])
-            if _refs_complete(refs):
-                self.an.refs = refs
+        else:
+            if self.phase == "ready":            # countdown cancelled: a check failed or the person moved
+                self.phase, self.countdown, self._number = "check", None, None
+                events.append(Event("countdown_cancel", "", "advice"))
+            self._check_frames = [frame] if ok else []      # still OK but moved: the hold restarts here
+        needed = self._check_needed
+        if self.phase == "check" and len(self._check_frames) >= needed:
+            if self._measure(self._check_frames):
                 self.phase = "ready"
             else:
                 self._check_frames = []
-        self.check_progress = min(1.0, len(self._check_frames) / self._check_needed)
+        if self.phase == "ready" and self.auto_start:
+            left = COUNTDOWN_S - (len(self._check_frames) - needed) / self.fps
+            if left <= 0:                         # "Go": the set starts by itself
+                self.start()
+                res = FrameResult("live", 0, events + [Event("go", fm.COUNTDOWN["go"], "good")])
+                res.angle = self.an.angle(frame)
+                return res
+            self.countdown = left
+            number = math.ceil(left)
+            if number != self._number:
+                self._number = number
+                events.append(Event("countdown", fm.COUNTDOWN[number], "good"))
+        self.check_progress = min(1.0, len(self._check_frames) / needed)
         items["measuring"] = self.phase == "ready"
-        res = FrameResult(self.phase, checks=items)
-        res.hint = fm.SETUP["ready"] if self.phase == "ready" else check_hint(self.exercise, items)
+        res = FrameResult(self.phase, checks=items, events=events)
+        if self.phase == "ready":
+            res.hint = fm.SETUP["countdown"] if self.auto_start else fm.SETUP["ready"]
+        elif ok:
+            res.hint = fm.SETUP["hold_still"]     # every item passes, but the person moved: hold restarted
+        else:
+            res.hint = check_hint(self.exercise, items)
         if frame is not None and self.an.refs is not None:
             res.angle = self.an.angle(frame)
         return res
 
     def start(self):
-        """'Start workout' pressed: counting starts now (only after the body check passed)."""
+        """Countdown over, or 'Start workout' pressed: counting starts now (only after the body check
+        passed). The references are measured again over every hold + countdown frame, so they come from
+        the place where the person stands when the set starts (bug of 6 Dec 2026, REPORT_NOTES)."""
         if self.phase != "ready":
             raise RuntimeError("body check has not passed")
-        self.phase = "live"
+        self._measure(self._check_frames)        # keeps the earlier references if this one is incomplete
+        self.phase, self.countdown, self._number = "live", None, None
         self._reset_live()
 
     def use_offline_references(self, frames):
@@ -804,6 +871,10 @@ class LiveEngine:
         pose_ok = self.an.pose_ok(frame)
         measured = raw.get(self.an.counter_key) is not None
         self.valid.append(int(measured))
+        joint = self.an.angle_joint
+        if joint is not None and frame is not None and \
+                min(frame[f"{joint[0]}_{j}"][2] for j in joint[1]) >= VIS_THRESHOLD:
+            self.live_lengths.append(bone_lengths(frame, *joint))
         self.reasons["no_person" if frame is None else "ok" if measured else (self.an.last_reason or "not_measured")] += 1
         event = self.counter.update(held.get(self.an.counter_key), pose_ok)
         events = []
@@ -941,10 +1012,16 @@ class LiveEngine:
         n = max(1, int(round(block_s * self.fps)))
         v = self.valid
         blocks = [round(100 * sum(v[i:i + n]) / len(v[i:i + n])) for i in range(0, len(v), n)]
+        joint = self.an.angle_joint
+        ref = self.an.refs.get(joint[1]) if joint is not None and isinstance(self.an.refs, dict) else None
+        live = np.median(self.live_lengths, axis=0) if self.live_lengths else None
         return {"frames": len(v), "reps": self.counter.count, "rep_end_frames": [r.end for r in self.counter.reps],
                 "counter_state": self.counter.state, "incomplete": self.incomplete_count,
                 "eval_errors": len(self.eval_errors), "reasons": dict(self.reasons),
-                "valid_pct_per_block": blocks}
+                "valid_pct_per_block": blocks, "check_side": self.check_side,
+                # counter-joint bone lengths (px): reference from the body check vs median over the set
+                "ref_lengths": None if ref is None else [round(float(x)) for x in ref],
+                "live_lengths_median": None if live is None else [round(float(x)) for x in live]}
 
 
 def _refs_complete(refs):

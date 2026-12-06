@@ -141,7 +141,7 @@ def test_check_needs_hold_time_then_ready_and_start():
     assert res.phase == "check"
     for _ in range(3):
         res = eng.update(side_frame(), W, H)
-    assert res.phase == "ready" and res.checks["measuring"] and res.hint == fm.SETUP["ready"]
+    assert res.phase == "ready" and res.checks["measuring"] and res.hint == fm.SETUP["countdown"]
     # reference bone lengths measured during the check (decision 9)
     thigh, shin = eng.an.refs[("hip", "knee", "ankle")]
     assert abs(thigh - 150) < 1 and abs(shin - 150) < 1

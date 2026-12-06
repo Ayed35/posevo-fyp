@@ -58,7 +58,11 @@ SETUP = {
     "start_plank": "Get into the plank, arms straight",
     "hold_still": "Hold still for the body check",
     "ready": "Ready. Start when you like",
+    "countdown": "Hold still, starting now",
 }
+
+# Auto start (6 Dec 2026): after the body check, a 3-2-1 countdown on the video and in the voice, then "Go"
+COUNTDOWN = {3: "3", 2: "2", 1: "1", "go": "Go"}
 
 # Body check items on the setup screen (decision 9), in display order
 BODY_CHECKS = {
