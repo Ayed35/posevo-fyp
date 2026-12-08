@@ -1,0 +1,180 @@
+I0000 00:00:1796750537.170227  224983 init-domain.cc:133] Fiber init: default domain = pthread, concurrency = 8, prefix = pthread-default
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+W0000 00:00:1796750537.251089  224987 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750537.277032  224992 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750537.314218  224987 landmark_projection_calculator.cc:81] Using NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI. Provide IMAGE_DIMENSIONS or use PROJECTION_MATRIX.
+W0000 00:00:1796750540.292134  225075 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750540.299136  225076 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750543.024310  225147 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750543.031058  225151 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750546.267354  225212 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750546.274414  225212 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750549.506578  225286 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750549.513246  225286 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750553.114023  225416 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750553.120798  225417 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750556.661691  225465 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750556.668434  225471 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750560.033588  225534 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750560.040541  225534 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750563.824024  225612 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750563.830802  225617 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750567.385853  225664 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750567.392730  225664 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750570.207511  225724 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750570.214293  225725 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750573.248411  225802 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750573.255269  225800 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750576.208884  225861 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750576.215923  225863 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750579.240804  225916 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750579.247671  225916 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750582.775891  225976 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750582.782630  225983 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750586.630025  226053 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750586.637000  226052 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750590.346782  226115 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750590.353606  226120 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750593.467440  226206 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750593.475040  226206 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750596.774458  226257 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750596.781228  226256 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750600.131767  226322 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750600.139116  226324 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750603.299425  226400 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750603.307339  226404 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750606.298169  226459 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750606.305106  226459 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750609.432052  226517 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750609.439068  226515 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750612.351355  226590 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750612.358371  226591 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750614.149075  226665 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750614.156072  226666 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750616.118550  226708 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750616.144396  226708 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750618.138651  226756 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750618.146191  226757 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750621.475211  226822 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750621.482142  226824 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750624.723637  226881 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750624.730594  226886 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750627.494483  226935 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750627.501480  226936 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750631.333054  227019 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750631.340554  227023 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750635.225851  227103 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750635.232814  227103 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750638.822522  227163 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750638.829378  227168 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750643.285423  227222 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750643.292500  227221 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750646.925621  227278 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750646.932496  227279 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750650.835957  227353 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750650.842937  227351 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750654.553156  227425 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750654.560120  227431 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750658.153645  227475 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750658.160646  227475 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750661.124124  227538 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750661.131218  227538 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750664.773371  227605 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750664.780248  227605 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750667.758290  227659 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750667.765160  227659 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750671.782398  227719 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750671.789565  227722 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750675.168186  227822 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750675.175461  227826 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750678.425306  227885 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750678.432252  227882 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750681.977171  227948 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750681.984137  227948 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750685.695058  228018 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750685.702203  228019 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750689.243630  228096 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750689.250602  228096 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750692.585624  228145 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750692.592613  228145 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750696.322657  228204 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750696.329755  228202 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750700.746410  228273 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750700.753271  228275 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750704.148233  228345 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750704.155570  228345 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750707.373760  228400 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750707.380638  228403 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750711.412294  228462 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750711.419239  228462 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750715.346204  228535 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750715.353162  228534 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750719.063529  228612 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750719.070467  228612 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750722.443745  228666 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750722.450939  228670 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750725.745972  228720 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750725.753179  228720 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750729.304934  228783 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750729.311979  228783 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750732.679670  228844 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750732.686660  228842 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750735.875799  228900 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796750735.882725  228899 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+
+squat (test): {'clips': 80, 'used_reps': 80, 'videos': 16, 'persons': 13, 'count_full_cycle_pct': 26.25, 'count_over_pct': 0.0, 'descent_detected_pct': 100.0}
+  hips_below_knees     n= 80 (fail  58)  sens 0.84 (0.57, 1.0)  spec 0.86 (0.7, 1.0)  bal 0.85 (0.71, 0.97)
+  hips_backwards       n= 80 (fail  35)  sens 0.43 (0.0, 1.0)  spec 0.78 (0.5, 1.0)  bal 0.60 (0.35, 0.95)
+  forward_trunk_lean   n= 80 (fail   5)  sens 0.20 (0.2, 0.2)  spec 0.65 (0.39, 0.85)  bal 0.43 (0.29, 0.53)
+  feet_flat            n= 80 (fail  15)  sens 0.80 (0.6, 1.0)  spec 0.89 (0.71, 1.0)  bal 0.85 (0.72, 0.96)
+  hips_knees_together  n= 80 (fail  10)  sens 0.70 (0.4, 1.0)  spec 0.80 (0.66, 0.96)  bal 0.75 (0.55, 0.95)
+
+lunge (test): {'clips': 28, 'used_reps': 28, 'videos': 14, 'persons': 12, 'count_full_cycle_pct': 42.857142857142854, 'count_over_pct': 0.0, 'descent_detected_pct': 100.0}
+  front_knee_90        n= 28 (fail   8)  sens 0.00 (0.0, 0.0)  spec 0.90 (0.67, 1.0)  bal 0.45 (0.33, 0.5)
+  back_knee_low        n= 28 (fail  16)  sens 0.38 (0.14, 0.61)  spec 0.92 (0.5, 1.0)  bal 0.65 (0.46, 0.78)
+  straight_back        n= 28 (fail   8)  sens 0.00 (0.0, 0.0)  spec 1.00 (1.0, 1.0)  bal 0.50 (0.5, 0.5)
+
+push_up (test):
+                             file subject quality  reps_counted  reps  incomplete  eval_errors  clean  corrected  any_cue  sagging_%  piking_%  not_deep_enough_%  incomplete_lockout_%  any_%  correction_%  cue_%
+ subject_006_push_up_bad_side.mp4     006     bad             8     8           0            0      8          0        8        0.0     100.0                0.0                   0.0  100.0           0.0  100.0
+ subject_007_push_up_bad_side.mp4     007     bad             5     5           3            0      5          0        4        0.0      80.0                0.0                   0.0   80.0           0.0   80.0
+ subject_010_push_up_bad_side.mp4     010     bad             8     8           0            0      0          8        8      100.0       0.0                0.0                   0.0  100.0         100.0  100.0
+ subject_013_push_up_bad_side.mp4     013     bad            11    11           0            0     11          0        0        0.0       0.0                0.0                   0.0    0.0           0.0    0.0
+ subject_017_push_up_bad_side.mp4     017     bad            10    10           0            0     10          0        1        0.0      10.0                0.0                   0.0   10.0           0.0   10.0
+subject_006_push_up_good_side.mp4     006    good            15    15           1            0     15          0        0        0.0       0.0                0.0                   0.0    0.0           0.0    0.0
+subject_017_push_up_good_side.mp4     017    good             7     7           0            0      7          0        2        0.0      14.3               14.3                   0.0   14.3           0.0   28.6
+subject_020_push_up_good_side.mp4     020    good             5     5          11            0      5          0        5        0.0       0.0               40.0                 100.0  100.0           0.0  100.0
+  videos_good=3, videos_bad=5, videos_without_reps=0, reps_good=27, reps_bad=42, auc_any_%=0.57, auc_any_%_ci=(0.13333333333333333, 1.0), auc_correction_%=0.60, auc_correction_%_ci=(0.5, 0.8), auc_cue_%=0.57, auc_cue_%_ci=(0.16666666666666666, 1.0), clean_rate_good=100.00, clean_rate_good_video_mean=100.00, no_cue_rate_good=74.07, sagging_flagged_good=0.00, piking_flagged_good=3.70, not_deep_enough_flagged_good=11.11, incomplete_lockout_flagged_good=18.52, clean_rate_bad=80.95, clean_rate_bad_video_mean=80.00, no_cue_rate_bad=50.00, sagging_flagged_bad=19.05, piking_flagged_bad=30.95, not_deep_enough_flagged_bad=0.00, incomplete_lockout_flagged_bad=0.00
+
+shoulder (test):
+                               file subject quality  reps_counted  reps  incomplete  eval_errors  clean  corrected  any_cue  incomplete_lockout_%  not_low_enough_%  asymmetry_%  any_%  correction_%  cue_%
+ subject_006_shoulder_bad_front.mp4     006     bad            12    11           0            0     11          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+ subject_007_shoulder_bad_front.mp4     007     bad            12    11           1            0     11          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+ subject_010_shoulder_bad_front.mp4     010     bad            15    15           0            0     15          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+ subject_011_shoulder_bad_front.mp4     011     bad             7     7           0            0      7          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+ subject_013_shoulder_bad_front.mp4     013     bad            11    10           0            0     10          0        3                  30.0               0.0         10.0   30.0           0.0   30.0
+ subject_017_shoulder_bad_front.mp4     017     bad            13    12           5            0     12          0       11                   8.3              91.7          0.0   91.7           0.0   91.7
+ subject_020_shoulder_bad_front.mp4     020     bad            15    14           0            0     14          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+ subject_026_shoulder_bad_front.mp4     026     bad            15    15           0            0     15          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+subject_006_shoulder_good_front.mp4     006    good            15    15           0            0     15          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+subject_007_shoulder_good_front.mp4     007    good            14    13           0            0     13          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+subject_010_shoulder_good_front.mp4     010    good            10    10           0            0     10          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+subject_011_shoulder_good_front.mp4     011    good            12    11           0            0     11          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+subject_013_shoulder_good_front.mp4     013    good             9     9           0            0      9          0        1                   0.0               0.0         11.1   11.1           0.0   11.1
+subject_017_shoulder_good_front.mp4     017    good            19    18           1            0     18          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+subject_020_shoulder_good_front.mp4     020    good            12    12           0            0     12          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+subject_026_shoulder_good_front.mp4     026    good             9     9           0            0      9          0        0                   0.0               0.0          0.0    0.0           0.0    0.0
+  videos_good=8, videos_bad=8, videos_without_reps=0, reps_good=97, reps_bad=95, auc_any_%=0.58, auc_any_%_ci=(0.375, 0.765625), auc_correction_%=0.50, auc_correction_%_ci=(0.5, 0.5), auc_cue_%=0.58, auc_cue_%_ci=(0.375, 0.765625), clean_rate_good=100.00, clean_rate_good_video_mean=100.00, no_cue_rate_good=98.97, incomplete_lockout_flagged_good=0.00, not_low_enough_flagged_good=0.00, asymmetry_flagged_good=1.03, clean_rate_bad=100.00, clean_rate_bad_video_mean=100.00, no_cue_rate_bad=85.26, incomplete_lockout_flagged_bad=4.21, not_low_enough_flagged_bad=11.58, asymmetry_flagged_bad=1.05
+
+deadlift (test): rows = true class, columns = predicted
+pred       conv_corr  conv_ehe  conv_oe  conv_rb
+class                                           
+conv_corr         15         0        0        0
+conv_ehe           0        14        0        1
+conv_oe            0         0       15        0
+conv_rb            0         8        0        7
+  {"videos": 60, "accuracy": 0.85, "accuracy_ci": [0.7666666666666667, 0.9333333333333333], "recall": {"conv_corr": 1.0, "conv_ehe": 0.9333333333333333, "conv_oe": 1.0, "conv_rb": 0.4666666666666667}, "precision": {"conv_corr": 1.0, "conv_ehe": 0.6363636363636364, "conv_oe": 1.0, "conv_rb": 0.875}, "count_exact_1_pct": 98.33333333333333, "count_mae": 0.016666666666666666, "count_distribution": {"0": 1, "1": 59}}
+
+FPS / processing time (perf_log.csv): {"sets": 13, "frames": 19972, "fps_mean": 28.793776286801524, "fps_min_set": 28.2, "fps_max_set": 29.9, "proc_ms_mean": 32.866182655718006, "proc_ms_p50_median_of_sets": 31.4, "proc_ms_p95_median_of_sets": 51.5, "proc_ms_p95_max_set": 60.4, "machine": "Darwin 25.0.0 arm64, 8 cores", "first_set": "2026-11-18T01:39:42", "last_set": "2026-12-07T22:14:56"}
+
+Saved: outputs/final_eval/test_*

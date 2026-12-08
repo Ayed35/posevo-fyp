@@ -1,0 +1,5 @@
+class,conv_corr,conv_ehe,conv_oe,conv_rb
+conv_corr,15,0,0,0
+conv_ehe,0,14,0,1
+conv_oe,0,0,15,0
+conv_rb,0,8,0,7

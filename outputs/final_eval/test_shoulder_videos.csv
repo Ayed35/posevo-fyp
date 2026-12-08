@@ -1,0 +1,17 @@
+exercise,part,file,subject,quality,reps_counted,reps,incomplete,eval_errors,clean,corrected,any_cue,incomplete_lockout_%,not_low_enough_%,asymmetry_%,any_%,correction_%,cue_%
+shoulder,test,subject_006_shoulder_bad_front.mp4,006,bad,12,11,0,0,11,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_007_shoulder_bad_front.mp4,007,bad,12,11,1,0,11,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_010_shoulder_bad_front.mp4,010,bad,15,15,0,0,15,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_011_shoulder_bad_front.mp4,011,bad,7,7,0,0,7,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_013_shoulder_bad_front.mp4,013,bad,11,10,0,0,10,0,3,30.0,0.0,10.0,30.0,0.0,30.0
+shoulder,test,subject_017_shoulder_bad_front.mp4,017,bad,13,12,5,0,12,0,11,8.333333333333332,91.66666666666666,0.0,91.66666666666666,0.0,91.66666666666667
+shoulder,test,subject_020_shoulder_bad_front.mp4,020,bad,15,14,0,0,14,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_026_shoulder_bad_front.mp4,026,bad,15,15,0,0,15,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_006_shoulder_good_front.mp4,006,good,15,15,0,0,15,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_007_shoulder_good_front.mp4,007,good,14,13,0,0,13,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_010_shoulder_good_front.mp4,010,good,10,10,0,0,10,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_011_shoulder_good_front.mp4,011,good,12,11,0,0,11,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_013_shoulder_good_front.mp4,013,good,9,9,0,0,9,0,1,0.0,0.0,11.11111111111111,11.11111111111111,0.0,11.11111111111111
+shoulder,test,subject_017_shoulder_good_front.mp4,017,good,19,18,1,0,18,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_020_shoulder_good_front.mp4,020,good,12,12,0,0,12,0,0,0.0,0.0,0.0,0.0,0.0,0.0
+shoulder,test,subject_026_shoulder_good_front.mp4,026,good,9,9,0,0,9,0,0,0.0,0.0,0.0,0.0,0.0,0.0

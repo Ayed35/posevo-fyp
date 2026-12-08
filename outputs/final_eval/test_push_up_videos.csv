@@ -1,0 +1,9 @@
+exercise,part,file,subject,quality,reps_counted,reps,incomplete,eval_errors,clean,corrected,any_cue,sagging_%,piking_%,not_deep_enough_%,incomplete_lockout_%,any_%,correction_%,cue_%
+push_up,test,subject_006_push_up_bad_side.mp4,006,bad,8,8,0,0,8,0,8,0.0,100.0,0.0,0.0,100.0,0.0,100.0
+push_up,test,subject_007_push_up_bad_side.mp4,007,bad,5,5,3,0,5,0,4,0.0,80.0,0.0,0.0,80.0,0.0,80.0
+push_up,test,subject_010_push_up_bad_side.mp4,010,bad,8,8,0,0,0,8,8,100.0,0.0,0.0,0.0,100.0,100.0,100.0
+push_up,test,subject_013_push_up_bad_side.mp4,013,bad,11,11,0,0,11,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+push_up,test,subject_017_push_up_bad_side.mp4,017,bad,10,10,0,0,10,0,1,0.0,10.0,0.0,0.0,10.0,0.0,10.0
+push_up,test,subject_006_push_up_good_side.mp4,006,good,15,15,1,0,15,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+push_up,test,subject_017_push_up_good_side.mp4,017,good,7,7,0,0,7,0,2,0.0,14.285714285714285,14.285714285714285,0.0,14.285714285714285,0.0,28.571428571428573
+push_up,test,subject_020_push_up_good_side.mp4,020,good,5,5,11,0,5,0,5,0.0,0.0,40.0,100.0,100.0,0.0,100.0
