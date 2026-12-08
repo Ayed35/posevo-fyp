@@ -1,0 +1,421 @@
+{
+ "part": "train",
+ "sensitivity": "standard",
+ "n_boot": 2000,
+ "seed": 17,
+ "squat": {
+  "info": {
+   "clips": 215,
+   "used_reps": 215,
+   "videos": 43,
+   "persons": 28,
+   "count_full_cycle_pct": 27.906976744186046,
+   "count_over_pct": 0.0,
+   "descent_detected_pct": 100.0
+  },
+  "criteria": [
+   {
+    "criterion": "hips_below_knees",
+    "feature": "knee_min",
+    "threshold": 65.34729102339483,
+    "fail_if": "above",
+    "reps": 215,
+    "failed": 186,
+    "passed": 29,
+    "sensitivity": 0.9032258064516129,
+    "sens_ci": [
+     0.8232244318181818,
+     0.9693382556956561
+    ],
+    "specificity": 0.896551724137931,
+    "spec_ci": [
+     0.7272727272727273,
+     1.0
+    ],
+    "balanced_accuracy": 0.899888765294772,
+    "bal_ci": [
+     0.8173991187384044,
+     0.9672184720882888
+    ]
+   },
+   {
+    "criterion": "hips_backwards",
+    "feature": "back_at_bottom",
+    "threshold": 0.41873077584442664,
+    "fail_if": "below",
+    "reps": 215,
+    "failed": 79,
+    "passed": 136,
+    "sensitivity": 0.5822784810126582,
+    "sens_ci": [
+     0.321420380078637,
+     0.8090021401819154
+    ],
+    "specificity": 0.8970588235294118,
+    "spec_ci": [
+     0.7809321175278622,
+     0.9829166666666665
+    ],
+    "balanced_accuracy": 0.739668652271035,
+    "bal_ci": [
+     0.5992672077922078,
+     0.8577421208887874
+    ]
+   },
+   {
+    "criterion": "forward_trunk_lean",
+    "feature": "trunk_max",
+    "threshold": 48.890834911520884,
+    "fail_if": "above",
+    "reps": 215,
+    "failed": 15,
+    "passed": 200,
+    "sensitivity": 0.4,
+    "sens_ci": [
+     0.0,
+     1.0
+    ],
+    "specificity": 0.84,
+    "spec_ci": [
+     0.7128205128205128,
+     0.96
+    ],
+    "balanced_accuracy": 0.62,
+    "bal_ci": [
+     0.3999456521739131,
+     0.938328797624938
+    ]
+   },
+   {
+    "criterion": "feet_flat",
+    "feature": "heel_range",
+    "threshold": 17.0943328525332,
+    "fail_if": "above",
+    "reps": 215,
+    "failed": 41,
+    "passed": 174,
+    "sensitivity": 0.3902439024390244,
+    "sens_ci": [
+     0.1346153846153846,
+     0.6666666666666666
+    ],
+    "specificity": 0.896551724137931,
+    "spec_ci": [
+     0.8175182481751825,
+     0.9608031674208144
+    ],
+    "balanced_accuracy": 0.6433978132884777,
+    "bal_ci": [
+     0.5155355288595531,
+     0.7876005959118226
+    ]
+   },
+   {
+    "criterion": "hips_knees_together",
+    "feature": "sync_max",
+    "threshold": 0.12288427143862582,
+    "fail_if": "above",
+    "reps": 215,
+    "failed": 40,
+    "passed": 175,
+    "sensitivity": 0.35,
+    "sens_ci": [
+     0.08,
+     0.7333333333333333
+    ],
+    "specificity": 0.8971428571428571,
+    "spec_ci": [
+     0.8166346153846153,
+     0.9611155913978494
+    ],
+    "balanced_accuracy": 0.6235714285714286,
+    "bal_ci": [
+     0.4780081300813008,
+     0.8131909403080213
+    ]
+   }
+  ]
+ },
+ "lunge": {
+  "info": {
+   "clips": 78,
+   "used_reps": 78,
+   "videos": 39,
+   "persons": 28,
+   "count_full_cycle_pct": 46.15384615384615,
+   "count_over_pct": 3.8461538461538463,
+   "descent_detected_pct": 100.0
+  },
+  "criteria": [
+   {
+    "criterion": "front_knee_90",
+    "feature": "front_knee_min",
+    "threshold": 74.42297587271366,
+    "fail_if": "below",
+    "reps": 78,
+    "failed": 14,
+    "passed": 64,
+    "sensitivity": 0.5,
+    "sens_ci": [
+     0.14285714285714285,
+     0.875
+    ],
+    "specificity": 0.890625,
+    "spec_ci": [
+     0.8148148148148148,
+     0.9545454545454546
+    ],
+    "balanced_accuracy": 0.6953125,
+    "bal_ci": [
+     0.5118828781512604,
+     0.87870029956427
+    ]
+   },
+   {
+    "criterion": "back_knee_low",
+    "feature": "back_knee_min",
+    "threshold": 0.3605940292726626,
+    "fail_if": "below",
+    "reps": 78,
+    "failed": 45,
+    "passed": 33,
+    "sensitivity": 0.4666666666666667,
+    "sens_ci": [
+     0.29508196721311475,
+     0.6428571428571429
+    ],
+    "specificity": 0.7878787878787878,
+    "spec_ci": [
+     0.5625,
+     0.9412184873949577
+    ],
+    "balanced_accuracy": 0.6272727272727272,
+    "bal_ci": [
+     0.48577732772764565,
+     0.7447638146167558
+    ]
+   },
+   {
+    "criterion": "straight_back",
+    "feature": "trunk_max",
+    "threshold": 23.94114512856043,
+    "fail_if": "above",
+    "reps": 78,
+    "failed": 23,
+    "passed": 55,
+    "sensitivity": 0.2608695652173913,
+    "sens_ci": [
+     0.058823529411764705,
+     0.6190476190476191
+    ],
+    "specificity": 0.9636363636363636,
+    "spec_ci": [
+     0.8982964372189555,
+     1.0
+    ],
+    "balanced_accuracy": 0.6122529644268775,
+    "bal_ci": [
+     0.5227272727272727,
+     0.778045977011494
+    ]
+   }
+  ]
+ },
+ "push_up": {
+  "videos_good": 14,
+  "videos_bad": 13,
+  "videos_without_reps": 1,
+  "reps_good": 151,
+  "reps_bad": 111,
+  "auc_any_%": 0.9226190476190477,
+  "auc_any_%_ci": [
+   0.7857142857142857,
+   1.0
+  ],
+  "auc_correction_%": 0.6071428571428571,
+  "auc_correction_%_ci": [
+   0.4583333333333333,
+   0.7708333333333334
+  ],
+  "auc_cue_%": 0.9226190476190477,
+  "auc_cue_%_ci": [
+   0.7857142857142857,
+   1.0
+  ],
+  "clean_rate_good": 94.70198675496688,
+  "clean_rate_good_video_mean": 93.33333333333333,
+  "no_cue_rate_good": 86.09271523178808,
+  "sagging_flagged_good": 5.298013245033113,
+  "piking_flagged_good": 5.298013245033113,
+  "not_deep_enough_flagged_good": 5.298013245033113,
+  "incomplete_lockout_flagged_good": 0.662251655629139,
+  "clean_rate_bad": 70.27027027027027,
+  "clean_rate_bad_video_mean": 75.89869281045752,
+  "no_cue_rate_bad": 25.225225225225227,
+  "sagging_flagged_bad": 29.72972972972973,
+  "piking_flagged_bad": 35.13513513513514,
+  "not_deep_enough_flagged_bad": 40.54054054054054,
+  "incomplete_lockout_flagged_bad": 0.9009009009009009
+ },
+ "shoulder": {
+  "videos_good": 15,
+  "videos_bad": 17,
+  "videos_without_reps": 1,
+  "reps_good": 169,
+  "reps_bad": 171,
+  "auc_any_%": 0.7375,
+  "auc_any_%_ci": [
+   0.5499479166666668,
+   0.8895833333333333
+  ],
+  "auc_correction_%": 0.5,
+  "auc_correction_%_ci": [
+   0.5,
+   0.5
+  ],
+  "auc_cue_%": 0.7229166666666667,
+  "auc_cue_%_ci": [
+   0.5375,
+   0.8833854166666664
+  ],
+  "clean_rate_good": 100.0,
+  "clean_rate_good_video_mean": 100.0,
+  "no_cue_rate_good": 91.12426035502959,
+  "incomplete_lockout_flagged_good": 5.325443786982248,
+  "not_low_enough_flagged_good": 1.7751479289940828,
+  "asymmetry_flagged_good": 2.366863905325444,
+  "clean_rate_bad": 100.0,
+  "clean_rate_bad_video_mean": 100.0,
+  "no_cue_rate_bad": 67.83625730994152,
+  "incomplete_lockout_flagged_bad": 28.07017543859649,
+  "not_low_enough_flagged_bad": 5.2631578947368425,
+  "asymmetry_flagged_bad": 3.508771929824561
+ },
+ "deadlift": {
+  "videos": 140,
+  "accuracy": 0.7928571428571428,
+  "accuracy_ci": [
+   0.7214285714285714,
+   0.8571428571428571
+  ],
+  "recall": {
+   "conv_corr": 0.8857142857142857,
+   "conv_ehe": 0.9428571428571428,
+   "conv_oe": 1.0,
+   "conv_rb": 0.34285714285714286
+  },
+  "precision": {
+   "conv_corr": 1.0,
+   "conv_ehe": 0.5789473684210527,
+   "conv_oe": 1.0,
+   "conv_rb": 0.7058823529411765
+  },
+  "count_exact_1_pct": 100.0,
+  "count_mae": 0.0,
+  "count_distribution": {
+   "1": 140
+  },
+  "confusion": {
+   "conv_corr": {
+    "conv_corr": 31,
+    "conv_ehe": 0,
+    "conv_oe": 0,
+    "conv_rb": 0
+   },
+   "conv_ehe": {
+    "conv_corr": 1,
+    "conv_ehe": 33,
+    "conv_oe": 0,
+    "conv_rb": 23
+   },
+   "conv_oe": {
+    "conv_corr": 0,
+    "conv_ehe": 0,
+    "conv_oe": 35,
+    "conv_rb": 0
+   },
+   "conv_rb": {
+    "conv_corr": 3,
+    "conv_ehe": 2,
+    "conv_oe": 0,
+    "conv_rb": 12
+   }
+  }
+ },
+ "fps": {
+  "all": {
+   "sets": 13,
+   "frames": 19972,
+   "fps_mean": 28.793776286801524,
+   "fps_min_set": 28.2,
+   "fps_max_set": 29.9,
+   "proc_ms_mean": 32.866182655718006,
+   "proc_ms_p50_median_of_sets": 31.4,
+   "proc_ms_p95_median_of_sets": 51.5,
+   "proc_ms_p95_max_set": 60.4,
+   "machine": "Darwin 25.0.0 arm64, 8 cores",
+   "first_set": "2026-11-18T01:39:42",
+   "last_set": "2026-12-07T22:14:56"
+  },
+  "deadlift": {
+   "sets": 2,
+   "frames": 2428,
+   "fps_mean": 29.36186161449753,
+   "fps_min_set": 29.2,
+   "fps_max_set": 29.5,
+   "proc_ms_mean": 31.307907742998356,
+   "proc_ms_p50_median_of_sets": 30.15,
+   "proc_ms_p95_median_of_sets": 52.599999999999994,
+   "proc_ms_p95_max_set": 53.4,
+   "machine": "Darwin 25.0.0 arm64, 8 cores"
+  },
+  "lunge": {
+   "sets": 1,
+   "frames": 1574,
+   "fps_mean": 28.6,
+   "fps_min_set": 28.6,
+   "fps_max_set": 28.6,
+   "proc_ms_mean": 34.2,
+   "proc_ms_p50_median_of_sets": 31.8,
+   "proc_ms_p95_median_of_sets": 55.6,
+   "proc_ms_p95_max_set": 55.6,
+   "machine": "Darwin 25.0.0 arm64, 8 cores"
+  },
+  "push_up": {
+   "sets": 1,
+   "frames": 1315,
+   "fps_mean": 28.2,
+   "fps_min_set": 28.2,
+   "fps_max_set": 28.2,
+   "proc_ms_mean": 34.6,
+   "proc_ms_p50_median_of_sets": 32.2,
+   "proc_ms_p95_median_of_sets": 53.6,
+   "proc_ms_p95_max_set": 53.6,
+   "machine": "Darwin 25.0.0 arm64, 8 cores"
+  },
+  "shoulder": {
+   "sets": 1,
+   "frames": 1237,
+   "fps_mean": 28.399999999999995,
+   "fps_min_set": 28.4,
+   "fps_max_set": 28.4,
+   "proc_ms_mean": 33.0,
+   "proc_ms_p50_median_of_sets": 31.8,
+   "proc_ms_p95_median_of_sets": 51.5,
+   "proc_ms_p95_max_set": 51.5,
+   "machine": "Darwin 25.0.0 arm64, 8 cores"
+  },
+  "squat": {
+   "sets": 8,
+   "frames": 13418,
+   "fps_mean": 28.80820539573707,
+   "fps_min_set": 28.2,
+   "fps_max_set": 29.9,
+   "proc_ms_mean": 32.809435087196306,
+   "proc_ms_p50_median_of_sets": 31.4,
+   "proc_ms_p95_median_of_sets": 49.8,
+   "proc_ms_p95_max_set": 60.4,
+   "machine": "Darwin 25.0.0 arm64, 8 cores"
+  }
+ }
+}
