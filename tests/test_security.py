@@ -214,3 +214,17 @@ def test_tip_reps_saved_exported_and_old_database_migrated(tmp_path):
     lines = s.export_csv(u).splitlines()
     assert "with_tips" in lines[3] and lines[4].split(",")[3:6] == ["9", "2", "1"]
     fm.set_overrides({})
+
+
+def test_temporary_password_has_no_look_alike_characters():
+    """9 Dec 2026 (Ayed typed a one-time password wrong): no O/o/0 and no I/l/1, letters and digits only,
+    12 characters, always accepted by the password policy."""
+    from db import TEMP_LENGTH, check_password_policy, temporary_password
+    seen = set()
+    for _ in range(2000):
+        p = temporary_password()
+        assert len(p) == TEMP_LENGTH and p.isalnum()
+        assert not set(p) & set("Oo0Il1"), p
+        check_password_policy(p)
+        seen.add(p)
+    assert len(seen) == 2000                  # random, no repeats

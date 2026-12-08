@@ -95,7 +95,9 @@ def _first_admin_form():
 # ---------------------------------------------------------------- forced password change
 
 def password_form(user, key, forced=False, border=True):
-    with st.form(key, border=border):
+    # clear_on_submit: the three password fields are emptied after every submit. Without it the typed passwords
+    # stayed in the page (input value) after "Password updated" (found by tests/test_e2e_ui.py, 9 Dec 2026).
+    with st.form(key, border=border, clear_on_submit=True):
         current = st.text_input("Temporary password" if forced else "Current password", type="password")
         new = st.text_input("New password", type="password")
         confirm = st.text_input("Confirm new password", type="password")

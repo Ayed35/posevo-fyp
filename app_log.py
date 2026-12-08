@@ -4,11 +4,13 @@ error was invisible and the worker thread stopped (video frozen, counter stopped
 the app and of streamlit-webrtc is printed in the terminal AND appended to outputs/posevo_errors.log.
 Text only (traceback, exercise, frame number): never an image or a landmark."""
 import logging
+import os
 import sys
+from pathlib import Path
 
 from config import OUTPUT_DIR
 
-ERROR_LOG = OUTPUT_DIR / "posevo_errors.log"
+ERROR_LOG = Path(os.environ.get("POSEVO_ERROR_LOG") or OUTPUT_DIR / "posevo_errors.log")   # env: tests
 _FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 
 

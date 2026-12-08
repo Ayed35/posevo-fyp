@@ -161,10 +161,17 @@ def password_strength(password):
     return ["weak", "weak", "fair", "good", "strong", "strong"][score]
 
 
+# Characters for one-time passwords: no look-alikes (O/o/0, I/l/1), no symbols, so a user can copy it by hand
+# from the admin's screen without mistakes (Ayed, 9 Dec 2026: he typed one wrong). 56 symbols ^ 12 = ~70 bits.
+TEMP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+TEMP_LENGTH = 12
+
+
 def temporary_password():
-    """One-time password for a reset: 12 characters, letters and digits."""
+    """One-time password for a new account or a reset: 12 characters from TEMP_ALPHABET, at least one
+    letter and one digit (so it also passes the password policy)."""
     while True:
-        p = secrets.token_urlsafe(9)
+        p = "".join(secrets.choice(TEMP_ALPHABET) for _ in range(TEMP_LENGTH))
         if re.search(r"\d", p) and re.search(r"[A-Za-z]", p):
             return p
 

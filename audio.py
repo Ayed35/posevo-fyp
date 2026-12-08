@@ -10,6 +10,7 @@ No speech is synthesised during the movement: the delay between a detection and 
 queue + the audio device (measured in Sprint 5).
 """
 import hashlib
+import os
 import platform
 import queue
 import shutil
@@ -17,13 +18,14 @@ import subprocess
 import threading
 import time
 import wave
+from pathlib import Path
 
 import numpy as np
 
 import feedback_messages as fm
 from config import OUTPUT_DIR
 
-CACHE_DIR = OUTPUT_DIR / "audio_cache"
+CACHE_DIR = Path(os.environ.get("POSEVO_AUDIO_CACHE") or OUTPUT_DIR / "audio_cache")   # env: tests
 REPEAT_S = 3.0
 BEEP_RATE = 22050
 
