@@ -12,3 +12,4 @@ timestamp,exercise,frames,mean_fps,proc_ms_mean,proc_ms_p50,proc_ms_p95,machine,
 2026-12-07T22:12:16,deadlift,1118,29.2,31.2,30.3,53.4,Darwin 25.0.0 arm64,8
 2026-12-07T22:13:11,deadlift,1310,29.5,31.4,30.0,51.8,Darwin 25.0.0 arm64,8
 2026-12-07T22:14:56,shoulder,1237,28.4,33.0,31.8,51.5,Darwin 25.0.0 arm64,8
+2026-12-09T22:45:37,shoulder,1657,27.7,34.8,32.0,54.8,Darwin 25.0.0 arm64,8
