@@ -1,0 +1,13 @@
+exercise,quality,file,manual,confidence,counted,error,incomplete
+squat,good,subject_010_squat_good_side.mp4,16,high,13,-3,3
+squat,good,subject_017_squat_good_side.mp4,13,medium,12,-1,0
+squat,bad,subject_020_squat_bad_side.mp4,11,high,10,-1,0
+squat,bad,subject_011_squat_bad_side.mp4,14,high,3,-11,12
+push_up,good,subject_006_push_up_good_side.mp4,16,high,15,-1,1
+push_up,good,subject_017_push_up_good_side.mp4,7,high,7,0,0
+push_up,bad,subject_007_push_up_bad_side.mp4,7,medium,5,-2,3
+push_up,bad,subject_017_push_up_bad_side.mp4,10,high,10,0,0
+shoulder,good,subject_013_shoulder_good_front.mp4,9,high,9,0,0
+shoulder,good,subject_026_shoulder_good_front.mp4,9,high,9,0,0
+shoulder,bad,subject_007_shoulder_bad_front.mp4,13,high,12,-1,1
+shoulder,bad,subject_020_shoulder_bad_front.mp4,15,high,15,0,0

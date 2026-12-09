@@ -1,0 +1,10 @@
+set,exercise,videos,exact,mae,true,counted,count_accuracy_%
+test LiveEngine,squat,4,0,4.0,54,38,70.37037037037037
+test LiveEngine,push_up,4,2,0.75,40,37,92.5
+test LiveEngine,shoulder,4,3,0.25,46,45,97.82608695652173
+train LiveEngine,squat,6,5,0.3333333333333333,87,85,97.70114942528735
+train LiveEngine,push_up,6,3,0.5,60,57,95.0
+train LiveEngine,shoulder,4,1,2.25,53,46,83.01886792452831
+train 07 (count_reps),squat,6,5,0.3333333333333333,87,85,97.70114942528735
+train 07 (count_reps),push_up,6,3,0.5,60,57,95.0
+train 07 (count_reps),shoulder,4,1,2.25,53,46,83.01886792452831

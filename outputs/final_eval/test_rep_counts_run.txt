@@ -1,0 +1,47 @@
+Test videos (LiveEngine replay):
+exercise quality                                file  manual confidence  counted  error  incomplete
+   squat    good     subject_010_squat_good_side.mp4      16       high       13     -3           3
+   squat    good     subject_017_squat_good_side.mp4      13     medium       12     -1           0
+   squat     bad      subject_020_squat_bad_side.mp4      11       high       10     -1           0
+   squat     bad      subject_011_squat_bad_side.mp4      14       high        3    -11          12
+ push_up    good   subject_006_push_up_good_side.mp4      16       high       15     -1           1
+ push_up    good   subject_017_push_up_good_side.mp4       7       high        7      0           0
+ push_up     bad    subject_007_push_up_bad_side.mp4       7     medium        5     -2           3
+ push_up     bad    subject_017_push_up_bad_side.mp4      10       high       10      0           0
+shoulder    good subject_013_shoulder_good_front.mp4       9       high        9      0           0
+shoulder    good subject_026_shoulder_good_front.mp4       9       high        9      0           0
+shoulder     bad  subject_007_shoulder_bad_front.mp4      13       high       12     -1           1
+shoulder     bad  subject_020_shoulder_bad_front.mp4      15       high       15      0           0
+
+Train videos (same LiveEngine replay, supplementary):
+exercise quality                                file  manual confidence  counted  error  incomplete
+   squat    good     subject_012_squat_good_side.mp4      12       high       12      0           0
+   squat    good     subject_004_squat_good_side.mp4      10       high       10      0           0
+   squat    good     subject_014_squat_good_side.mp4      16       high       16      0           0
+   squat     bad      subject_021_squat_bad_side.mp4      15       high       15      0           0
+   squat     bad      subject_003_squat_bad_side.mp4      22       high       20     -2           2
+   squat     bad      subject_004_squat_bad_side.mp4      12       high       12      0           0
+ push_up    good   subject_004_push_up_good_side.mp4       7       high        6     -1           0
+ push_up    good   subject_008_push_up_good_side.mp4       8       high        8      0           0
+ push_up    good   subject_015_push_up_good_side.mp4      12       high       11     -1           1
+ push_up     bad    subject_001_push_up_bad_side.mp4      18       high       18      0           0
+ push_up     bad    subject_018_push_up_bad_side.mp4       8       high        8      0           0
+ push_up     bad    subject_004_push_up_bad_side.mp4       7       high        6     -1           1
+shoulder    good subject_014_shoulder_good_front.mp4      13       high       14      1           0
+shoulder    good subject_015_shoulder_good_front.mp4       9       high        9      0           0
+shoulder     bad  subject_022_shoulder_bad_front.mp4      20       high       16     -4           1
+shoulder     bad  subject_024_shoulder_bad_front.mp4      11       high        7     -4           1
+
+Summary:
+                  set exercise  videos  exact  mae  true  counted  count_accuracy_%
+      test LiveEngine    squat       4      0 4.00    54       38             70.37
+      test LiveEngine  push_up       4      2 0.75    40       37             92.50
+      test LiveEngine shoulder       4      3 0.25    46       45             97.83
+     train LiveEngine    squat       6      5 0.33    87       85             97.70
+     train LiveEngine  push_up       6      3 0.50    60       57             95.00
+     train LiveEngine shoulder       4      1 2.25    53       46             83.02
+train 07 (count_reps)    squat       6      5 0.33    87       85             97.70
+train 07 (count_reps)  push_up       6      3 0.50    60       57             95.00
+train 07 (count_reps) shoulder       4      1 2.25    53       46             83.02
+
+Saved: outputs/final_eval/test_rep_counts.csv, train_liveengine_rep_counts.csv, rep_counts_summary.csv
