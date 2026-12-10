@@ -1,9 +1,3 @@
-"""POSEVO: the Streamlit app. Runs LOCALLY:  streamlit run app.py
-This file only routes: it finds the signed-in user, asks db.can_open() whether that user may see the
-requested page, and draws it. Screens: ui_account.py (sign in, password, progress, account),
-ui_workout.py (choose exercise, setup + body check, live workout, summary), ui_admin.py (admin).
-Privacy: camera frames stay in memory on this machine (decision 31); usage statistics are off
-(.streamlit/config.toml); accounts and set numbers are in a local SQLite file (decisions 27-29)."""
 import streamlit as st
 
 st.set_page_config(page_title="Posevo", page_icon="static/favicon.png", layout="wide",
@@ -21,7 +15,7 @@ PAGES = {"home": page_home, "workout": page_workout, "summary": page_summary, "p
 NO_BAR = {"workout"}
 
 st.markdown(CSS, unsafe_allow_html=True)
-store()                                   # opens the database and applies the admin's message edits
+store()
 user = current_user()
 page = st.session_state.get("page", "signin")
 

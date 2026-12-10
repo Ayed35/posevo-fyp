@@ -1,4 +1,3 @@
-"""Leakage checks on splits.json (decision 13).  Run:  pytest -v"""
 import json
 from pathlib import Path
 
@@ -21,6 +20,5 @@ def test_alex_person_never_in_both_parts():
 
 
 def test_deadlift_split_has_no_flipped_ids():
-    # flipped copies follow their original, so only original ids are stored
     d = splits["deadlift_originals"]
     assert not any(o.endswith("_flipped") for o in d["train"] + d["test"])

@@ -1,9 +1,3 @@
-"""Mendeley files excluded because they are byte-identical (md5) to another file: the same video
-labelled both good and bad, or filed under two different subjects. Every copy is excluded,
-because we cannot know which label or subject is the true one.
-The list is regenerated from the files (not typed by hand), so it is reproducible:
-    python exclusions.py      # prints every duplicate group
-"""
 import hashlib
 from collections import defaultdict
 from functools import lru_cache
@@ -23,7 +17,6 @@ def md5(path):
 
 @lru_cache(maxsize=None)
 def duplicate_groups(exercise):
-    """Groups (tuples of paths) of byte-identical files, checked across all views and labels."""
     by_hash = defaultdict(list)
     for p in sorted((MENDELEY_DIR / exercise).rglob("*.mp4")):
         by_hash[md5(p)].append(p)
@@ -31,7 +24,6 @@ def duplicate_groups(exercise):
 
 
 def excluded_files(exercise):
-    """Set of paths to skip for this exercise (all copies of every duplicate group)."""
     return {p for group in duplicate_groups(exercise) for p in group}
 
 

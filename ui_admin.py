@@ -1,7 +1,3 @@
-"""Admin screens (UI_SPEC 8, 9; decision 30): users (add, activate/deactivate, delete, reset password, view
-progress) and settings (exercises on/off, sensitivity, feedback text). Admins never see a password: a reset
-shows the new ONE-TIME temporary password once, and the user must change it at the next sign-in.
-db.py checks the admin role again on every action (the router check alone is not trusted)."""
 from datetime import datetime
 
 import streamlit as st
@@ -68,7 +64,6 @@ def page_admin_users(admin):
         colour = COLOURS["ok"] if u.active else COLOURS["muted"]
         c[5].markdown(f'<b style="color:{colour}">{"● Active" if u.active else "○ Inactive"}</b>',
                       unsafe_allow_html=True)
-        # one "Manage" menu per user instead of four buttons squeezed into one column (their labels were cut off)
         with c[6].popover("Manage", key=f"manage-{u.id}", width="stretch"):
             st.markdown(f'<div class="pv-muted" style="margin-bottom:4px">@{esc(u.username)}</div>',
                         unsafe_allow_html=True)
@@ -162,7 +157,7 @@ def page_admin_settings(admin):
         if changed:
             with st.spinner("Preparing the new voice cues..."):
                 for text in changed:
-                    audio.render(text)        # new text -> new clip (name = hash of the text, decision 32)
+                    audio.render(text)
         for e in errors:
             st.error(e)
         if not errors:

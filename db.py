@@ -1,18 +1,3 @@
-"""Local accounts and workout history (decisions 27-30). SQLite file on this device only
-(outputs/posevo.db, git-ignored); nothing leaves the machine (decision 1).
-
-Security rules enforced HERE, not only in the UI:
-- Passwords are stored only as salted bcrypt hashes. No function returns a hash or a password; admins can
-  never see a password. "Reset password" makes a one-time temporary password that must be changed at the
-  next sign-in (must_change).
-- Every admin action takes the acting user and raises PermissionError unless that user is an active admin.
-- A user can only read and change their own data; an admin can read any user's workout numbers.
-- 5 wrong passwords in a row lock the account for LOCK_MINUTES.
-Stored per set (decision 29): user, exercise, time, reps, clean reps, incomplete count, corrections per error
-type, duration. Never frames, images or video. Decision 35: clean rep = no correction (advice does not break
-it); tip_reps = clean reps with advice only; reps - clean_reps = reps with a correction. Sets saved before
-18 Nov 2026 counted only reps without any cue as clean (tip_reps 0 there).
-"""
 import csv
 import io
 import os
@@ -28,11 +13,11 @@ import feedback_messages as fm
 from config import OUTPUT_DIR
 from live_engine import SENSITIVITIES
 
-DB_PATH = OUTPUT_DIR / "posevo.db"   # POSEVO_DB (environment) overrides it, e.g. for tests
+DB_PATH = OUTPUT_DIR / "posevo.db"
 ROLES = ("user", "admin")
 EXPERIENCE = ("beginner", "intermediate", "advanced")
 MAX_FAILED, LOCK_MINUTES = 5, 5
-PASSWORD_MIN, PASSWORD_MAX = 8, 64        # bcrypt uses at most 72 bytes
+PASSWORD_MIN, PASSWORD_MAX = 8, 64
 USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MESSAGE_MAX_WORDS, MESSAGE_MAX_CHARS = 8, 60
 
@@ -83,15 +68,12 @@ CREATE TABLE IF NOT EXISTS message_overrides (
 """
 
 
-# Page access (the app router asks can_open() before drawing any page)
 PUBLIC_PAGES = {"signin"}
 USER_PAGES = {"home", "workout", "summary", "progress", "account", "change_password"}
 ADMIN_PAGES = {"admin_users", "admin_settings", "admin_progress"}
 
 
 def can_open(user, page):
-    """True if this user may see this page. Signed out: sign-in only. A user who must change the password:
-    only the change-password page. Admin pages: active admins only."""
     if page in PUBLIC_PAGES:
         return True
     if user is None or not user.active:
@@ -105,7 +87,6 @@ def can_open(user, page):
 
 @dataclass(frozen=True)
 class User:
-    """What the app may know about a user: no password, no hash."""
     id: int
     username: str
     display_name: str
@@ -142,7 +123,6 @@ def hash_password(password):
 
 
 def check_password_policy(password, username=None):
-    """Raises ValueError with a message for the user if the password is not acceptable."""
     if not isinstance(password, str) or len(password) < PASSWORD_MIN:
         raise ValueError(f"Use at least {PASSWORD_MIN} characters.")
     if len(password.encode("utf-8")) > PASSWORD_MAX:
@@ -154,22 +134,17 @@ def check_password_policy(password, username=None):
 
 
 def password_strength(password):
-    """'weak' / 'fair' / 'good' / 'strong' for the meter on the account screen."""
     score = sum([len(password) >= 8, len(password) >= 12, bool(re.search(r"[a-z]", password)) and
                  bool(re.search(r"[A-Z]", password)), bool(re.search(r"\d", password)),
                  bool(re.search(r"[^A-Za-z0-9]", password))])
     return ["weak", "weak", "fair", "good", "strong", "strong"][score]
 
 
-# Characters for one-time passwords: no look-alikes (O/o/0, I/l/1), no symbols, so a user can copy it by hand
-# from the admin's screen without mistakes (Ayed, 9 Dec 2026: he typed one wrong). 56 symbols ^ 12 = ~70 bits.
 TEMP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
 TEMP_LENGTH = 12
 
 
 def temporary_password():
-    """One-time password for a new account or a reset: 12 characters from TEMP_ALPHABET, at least one
-    letter and one digit (so it also passes the password policy)."""
     while True:
         p = "".join(secrets.choice(TEMP_ALPHABET) for _ in range(TEMP_LENGTH))
         if re.search(r"\d", p) and re.search(r"[A-Za-z]", p):
@@ -185,7 +160,7 @@ class Store:
         with self._conn() as c:
             c.executescript(SCHEMA)
             cols = [r[1] for r in c.execute("PRAGMA table_info(sets)")]
-            if "tip_reps" not in cols:      # database made before decision 35
+            if "tip_reps" not in cols:
                 c.execute("ALTER TABLE sets ADD COLUMN tip_reps INTEGER NOT NULL DEFAULT 0")
             for ex in fm.CORRECTIONS:
                 c.execute("INSERT OR IGNORE INTO exercise_settings (exercise) VALUES (?)", (ex,))
@@ -209,10 +184,8 @@ class Store:
         with self._conn() as c:
             return c.execute(sql, args).fetchall()
 
-    # ------------------------------------------------------------ permission helpers
 
     def _fresh(self, actor):
-        """The actor as stored now (role / active may have changed since sign-in)."""
         if actor is None:
             raise PermissionError("Sign in first.")
         u = self.get_user(actor.id)
@@ -232,7 +205,6 @@ class Store:
             raise PermissionError("You can only see your own data.")
         return u
 
-    # ------------------------------------------------------------ users
 
     def has_admin(self):
         return self._one("SELECT 1 FROM users WHERE role = 'admin' AND active = 1") is not None
@@ -244,8 +216,6 @@ class Store:
         return _user(self._one(f"SELECT {USER_COLUMNS} FROM users WHERE username = ?", (username.strip().lower(),)))
 
     def create_user(self, username, display_name, password, role="user", actor=None, must_change=False):
-        """Sign-up (actor None, role 'user'), admin 'Add user' (actor = admin), or the very first admin
-        when there is no admin yet (first start)."""
         username = username.strip().lower()
         if role not in ROLES:
             raise ValueError("Unknown role.")
@@ -267,11 +237,9 @@ class Store:
         return self.get_user(cur.lastrowid)
 
     def authenticate(self, username, password):
-        """(User, None) on success, else (None, message). The message does not say whether the username
-        exists. Inactive and locked accounts cannot sign in."""
         row = self._one("SELECT id, password_hash, active, failed_count, locked_until FROM users WHERE username = ?",
                         ((username or "").strip().lower(),))
-        stored = row["password_hash"] if row else _DUMMY_HASH          # same work whether or not the user exists
+        stored = row["password_hash"] if row else _DUMMY_HASH
         ok = bcrypt.checkpw((password or "").encode("utf-8")[:72], stored.encode("ascii"))
         if row is None:
             return None, "Wrong username or password."
@@ -306,7 +274,6 @@ class Store:
         return self.get_user(u.id)
 
     def reset_password(self, actor, user_id):
-        """Admin: returns a one-time temporary password (shown once); the user must change it at sign-in."""
         self.require_admin(actor)
         if self.get_user(user_id) is None:
             raise ValueError("No such user.")
@@ -357,7 +324,6 @@ class Store:
         self._run("DELETE FROM users WHERE id = ?", (u.id,))
 
     def list_users(self, actor):
-        """Admin: every user with workout numbers (sessions, clean rate, last active). No passwords."""
         self.require_admin(actor)
         rows = self._all(f"""SELECT {', '.join('u.' + c.strip() for c in USER_COLUMNS.split(','))},
                                 COUNT(s.id) sessions, SUM(s.reps) reps, SUM(s.clean_reps) clean
@@ -370,7 +336,6 @@ class Store:
                         "clean_rate": (d["clean"] / d["reps"]) if d["reps"] else None})
         return out
 
-    # ------------------------------------------------------------ workout history
 
     def save_set(self, actor, summary, started_at=None):
         u = self._fresh(actor)
@@ -390,7 +355,6 @@ class Store:
         return cur.lastrowid
 
     def sets(self, actor, user_id, exercise=None):
-        """Sets of one user, newest first, each with its corrections {criterion: count}."""
         self._self_or_admin(actor, user_id)
         q = "SELECT * FROM sets WHERE user_id = ?" + (" AND exercise = ?" if exercise else "") + \
             " ORDER BY started_at DESC, id DESC"
@@ -410,7 +374,6 @@ class Store:
         self._run("DELETE FROM sets WHERE user_id = ?", (u.id,))
 
     def export_csv(self, actor):
-        """The signed-in user's own data as CSV text (one row per set, one column per error type)."""
         u = self._fresh(actor)
         rows = self.sets(u, u.id)
         crits = [f"{ex}:{c}" for ex, items in fm.CORRECTIONS.items() for c in items]
@@ -428,7 +391,6 @@ class Store:
                           for k in crits])
         return buf.getvalue()
 
-    # ------------------------------------------------------------ admin settings
 
     def exercise_settings(self):
         return {r["exercise"]: {"enabled": bool(r["enabled"]), "sensitivity": r["sensitivity"]}
@@ -445,8 +407,6 @@ class Store:
         return {(r["exercise"], r["criterion"]): r["text"] for r in self._all("SELECT * FROM message_overrides")}
 
     def set_message(self, actor, exercise, criterion, text):
-        """Admin edits a feedback message. The default text in feedback_messages.py is used again when the
-        edited text equals it (the override is removed)."""
         self.require_admin(actor)
         if exercise not in fm.DEFAULT_CORRECTIONS or criterion not in fm.DEFAULT_CORRECTIONS[exercise]:
             raise ValueError("Unknown message.")

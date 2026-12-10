@@ -1,10 +1,3 @@
-"""Step 5: why ALEX calibration uses our own PoseLandmarker run instead of the dataset's JSON
-landmarks. For every lateral rep (all reps: this compares extraction, no labels or thresholds),
-counts frames with a detected person and frames with a valid knee angle, and the knee-angle
-difference on frames where both are valid.
-Run:  python 05_alex_landmarks.py
-Output: outputs/alex_landmark_comparison.csv
-"""
 import numpy as np
 import pandas as pd
 
@@ -20,7 +13,6 @@ for exercise in ("squat", "lunges"):
     for r in reps.index:
         ours, theirs = rep_landmarks(exercise, "lat", r), alex_json_landmarks(exercise, "lat", r)
         side = best_side(ours, KNEE)
-        # range + vertical-order checks only: the JSON has no visibility, bone refs need the video
         a = [check_angle(f, side, KNEE, None, "ankle", vis_thr=0)[0] for f in ours]
         b = [check_angle(f, side, KNEE, None, "ankle", vis_thr=0)[0] for f in theirs]
         both = [abs(x - y) for x, y in zip(a, b) if x is not None and y is not None]

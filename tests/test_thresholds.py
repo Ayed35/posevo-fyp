@@ -1,5 +1,3 @@
-"""Final thresholds after decision 34 (specificity first for the ALEX-calibrated checks), decision 24 (weak
-checks: conservative CI end + advice) and the deadlift check on correct lifts.  Run:  pytest -v"""
 import json
 import sys
 from pathlib import Path
@@ -44,8 +42,6 @@ def test_decision_34_checks_use_the_90_percent_rule_on_train(exercise, data, csv
 
 @pytest.mark.parametrize("exercise, data", [("squat", SQUAT), ("lunge", LUNGE)])
 def test_weak_checks_keep_conservative_threshold_and_advice(exercise, data):
-    """Decision 24 unchanged: AUC < 0.7 -> conservative CI end + advice. Squat trunk lean stays because it
-    flags at most 20% of trainer-passed reps (decision 34)."""
     for c in MILD[exercise]:
         d = data[c]
         edge = d["ci_high"] if d["fail_if"] == "above" else d["ci_low"]

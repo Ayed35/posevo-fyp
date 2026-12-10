@@ -1,9 +1,3 @@
-"""Step 4: is the bone-length check (BONE_TOL) rejecting tracking errors or real poses?
-For each video: % frames rejected and lowest valid angle for several tolerances, plus 6 frames
-rejected at the exercise's configured bone_tol, drawn with the segment lengths vs reference.
-Run:  python 04_bone_tol_check.py push_up good 023 [bad 005 ...]   (pairs of label + subject)
-Outputs: outputs/bonetol_<exercise>_<subject>_<label>.png, printed table
-"""
 import sys
 import cv2
 import numpy as np
@@ -37,7 +31,6 @@ for label, subject in pairs:
                      "valid_%": round(100 * np.mean(~np.isnan(valid)), 1),
                      "min_angle": round(np.nanmin(valid), 1) if np.any(~np.isnan(valid)) else None})
 
-    # show frames rejected at the configured tolerance
     ref = reference_lengths(frames, side, joints)
     _, _, reasons = angle_series(frames, side, joints, cfg["lowest"], cfg["bone_tol"])
     rejected = np.flatnonzero(reasons == "bone_length")

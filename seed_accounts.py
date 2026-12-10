@@ -1,6 +1,3 @@
-"""Creates the two test accounts on this device (one admin, one user) with ONE-TIME passwords.
-Both must change the password at the first sign-in, so the printed passwords stop working after that.
-Run once:  python seed_accounts.py   (skips accounts that already exist)"""
 from db import Store, temporary_password
 
 ACCOUNTS = [("admin", "Trainer", "admin"), ("testuser", "Test User", "user")]

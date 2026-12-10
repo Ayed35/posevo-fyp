@@ -1,10 +1,3 @@
-"""Step 13: visual check of GOOD shoulder press videos that the thresholds flag often
-(12_shoulder_calibration.py). For each video, the 3 reps with the worst value of the suspect error;
-the frame where that value was reached, with both arms drawn (assigned by image x) and a horizontal
-line through each wrist (for asymmetry).
-Run:  python 13_shoulder_suspects.py
-Outputs: outputs/shoulder_suspect_good_{022_lockout,001_asymmetry,021_depth}.png
-"""
 import cv2
 import matplotlib
 matplotlib.use("Agg")
@@ -15,7 +8,7 @@ from config import MENDELEY_DIR, OUTPUT_DIR
 from shoulder_press import analyse_video
 
 THR = pd.read_csv(OUTPUT_DIR / "shoulder_thresholds.csv").set_index("feature")["threshold_online"].to_dict()
-SUSPECTS = [  # (subject, name, rep feature, worst = smallest or largest)
+SUSPECTS = [
     ("022", "lockout", "lockout_worse_arm", "smallest"),
     ("001", "asymmetry", "asymmetry_max", "largest"),
     ("021", "depth", "depth_worse_arm", "largest"),

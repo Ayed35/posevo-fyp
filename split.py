@@ -1,17 +1,3 @@
-"""Train/test split for every dataset, made ONCE before any calibration (CLAUDE.md decision 13).
-Calibration uses train only; test is not touched until Sprint 5 (evaluation).
-- Mendeley (push-up, shoulder, squat): by subject number, one split shared by the three exercises.
-- ALEX-GYM-1 (squat, lunges): by person. The dataset has no subject column, so persons were
-  identified by visual inspection of the lateral frames (alex_persons.csv). Look-alikes that
-  could not be told apart were merged into one group: a coarser group can only reduce leakage.
-  Stratified group split: some criteria fail in few reps of few persons (squat "lower back
-  neutral": 20/295), so a plain random split can leave almost none in train. ALEX_TRIES seeded
-  person splits are drawn and the one whose test share of failed reps is closest to 30% for every
-  criterion is kept. Only the trainer labels are used, never the angles, so the test set stays blind.
-- Deadlift (Grymyr & Lawal): only 2 performers, so by original video, stratified by class; the
-  `_flipped` copy always goes with its original.
-Run:  python split.py      -> splits.json
-"""
 import json
 import random
 import re
@@ -27,19 +13,12 @@ ALEX_TRIES = 2000
 ALEX_SHEETS = ("squat.xlsx", "lunges.xlsx")
 
 
-
 def alex_persons():
-    """Person groups of ALEX lateral video numbers, from alex_persons.csv (CLAUDE.md decision 16).
-    Squat and lunges share the video numbering (same person at the same number in both sheets).
-    Made on 2026-11-08 from contact sheets of the first frame of every lateral video; the same
-    clothing is NOT taken as the same person (one camo shirt is worn by three different men:
-    96-100, 102-106, 114-118). Uncertain look-alikes share one person_id (see the note column)."""
     table = pd.read_csv(PROJECT_DIR / "alex_persons.csv")
     return [sorted(g["lateral_video"].astype(int)) for _, g in table.groupby("person_id")]
 
 
 def split_groups(groups, rng, test_fraction=TEST_FRACTION):
-    """Shuffle the groups and put whole groups into test until test_fraction of the groups is reached."""
     groups = sorted(groups)
     rng.shuffle(groups)
     n_test = round(test_fraction * len(groups))
@@ -54,7 +33,6 @@ def mendeley_split(rng):
 
 
 def alex_criteria(sheet):
-    """Trainer criteria columns of an ALEX sheet: binary columns whose name ends with F or L (view)."""
     return [c for c in sheet.columns if c.strip().endswith(("F", "L")) and sheet[c].nunique() == 2]
 
 
@@ -66,7 +44,6 @@ def alex_split(rng):
     assert lateral <= grouped, f"videos without a person group: {sorted(lateral - grouped)}"
 
     def worst_deviation(test_videos):
-        """Largest |test share - TEST_FRACTION| over all reps and all failed-rep sets of both sheets."""
         dev = 0.0
         for x in sheets:
             in_test = x["Num Video Lateral"].isin(test_videos)
@@ -89,7 +66,6 @@ def alex_split(rng):
 
 
 def deadlift_split(rng):
-    """Original video id (file name without _flipped); split per class so each class keeps ~70/30."""
     originals = sorted({p.stem.removesuffix("_flipped") for p in DEADLIFT_DIR.glob("*.mp4")})
     train, test = [], []
     for cls in sorted({o.rsplit("_", 1)[0] for o in originals}):

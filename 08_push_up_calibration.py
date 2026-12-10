@@ -1,18 +1,3 @@
-"""Step 8: push-up thresholds from Mendeley side videos, TRAIN subjects only (splits.json), videos
-that pass the quality cut-off (02_video_quality.py). Labels are per VIDEO (good / bad), with no
-error type, so thresholds come from the distribution of reps in GOOD videos and are only checked
-on BAD videos (they should be flagged more often).
-Errors (definitions from the literature, numbers from the data; REPORT_NOTES 2026-11-08):
-  sagging            : hip below the shoulder-ankle line -> min hip_bend per rep  (fail if below)
-  piking             : hip above the shoulder-ankle line -> max hip_bend per rep  (fail if above)
-  not_deep_enough    : chest not low enough              -> min shoulder_height    (fail if above)
-  incomplete_lockout : arms not straight at the top      -> max elbow angle at the top (fail if below);
-                       checked at every top: counted reps AND incomplete tops (decision 17)
-Per-frame values go through OnlineAngleFilter (live) and smooth_angles (offline); measured frames only.
-Run:  python 08_push_up_calibration.py
-Outputs: outputs/push_up_rep_features.csv, outputs/push_up_tops.csv, outputs/push_up_thresholds.csv/.json,
-         outputs/push_up_validation.csv, outputs/push_up_calibration.png
-"""
 import json
 
 import numpy as np
@@ -25,14 +10,10 @@ from calibration import auc
 from config import MENDELEY_DIR, OUTPUT_DIR, PROJECT_DIR
 from push_up import analyse_video, lockout_alerts
 
-PERCENTILE = 95   # a threshold lets through 95% of the values in good videos (~5% false alerts each)
-# Label audit (Ayed, 2026-11-08, outputs/pushup_suspect_good_*.png): these GOOD videos show the
-# error clearly, so they are left out of the set the thresholds are computed from (they stay in the
-# dataset and in the validation table). 004 good (mild, borderline sag) stays good.
+PERCENTILE = 95
 LABEL_AUDIT_EXCLUDE = {"subject_005_push_up_good_side.mp4": "clear piking",
                        "subject_022_push_up_good_side.mp4": "shallow push-ups, elbow only 120-130 deg"}
 N_BOOT = 1000
-# error -> (rep feature, fail_if, literature definition)
 ERRORS = {
     "sagging": ("hip_bend_min", "below", "hips drop below the shoulder-ankle line"),
     "piking": ("hip_bend_max", "above", "hips rise above the shoulder-ankle line"),
@@ -72,7 +53,6 @@ for v in videos.itertuples():
         row = {"video": v.file, "subject": v.subject, "quality": v.quality, **on}
         row.update({f"{k}_offline": off[k] for k in ("hip_bend_min", "hip_bend_max", "depth_min", "elbow_top")})
         rep_rows.append(row)
-    # every top: the end of a counted rep, and every incomplete top
     for r in res["online"]["reps"]:
         top_rows.append({"video": v.file, "quality": v.quality, "kind": "counted_rep", "top_s": r["end_s"],
                          "elbow_top": r["elbow_top"], "elbow_top_frame": r["elbow_top_frame"]})
@@ -83,7 +63,7 @@ tops = pd.DataFrame(top_rows)
 reps.to_csv(OUTPUT_DIR / "push_up_rep_features.csv", index=False)
 tops.to_csv(OUTPUT_DIR / "push_up_tops.csv", index=False)
 good_all = reps[reps.quality == "good"]
-good = good_all[~good_all.video.isin(LABEL_AUDIT_EXCLUDE)]   # calibration set after the label audit
+good = good_all[~good_all.video.isin(LABEL_AUDIT_EXCLUDE)]
 bad = reps[reps.quality == "bad"]
 print(f"Label audit: {len(good_all) - len(good)} reps of {len(LABEL_AUDIT_EXCLUDE)} good videos left out "
       f"of the calibration set")
@@ -94,7 +74,6 @@ print(f"Reps: {len(good)} in good videos, {len(bad)} in bad videos; incomplete t
 rng = np.random.default_rng(42)
 table = []
 for err, (feat, fail_if, meaning) in ERRORS.items():
-    # lockout threshold from the tops of COUNTED reps in good videos; checked on all tops
     calib = good
     rec = {"error": err, "feature": feat, "fail_if": fail_if, "definition": meaning,
            "threshold_online": percentile_threshold(calib[feat], fail_if),
@@ -115,9 +94,6 @@ for e, r in thr.iterrows():
           f"CI [{r.ci_low:.3f}, {r.ci_high:.3f}]  flagged good {r.flagged_good_pct}% bad {r.flagged_bad_pct}%  "
           f"sep {r.separation:.2f}")
 
-# lockout at every top (counted reps + incomplete tops), in time order: a top is flagged if the
-# elbow is below the threshold; the app says "Straighten your arms" only after 2 flagged tops in a
-# row (decision 20). Compare with alerting on every flagged top.
 lock = thr.loc["incomplete_lockout"]
 tops = tops.sort_values(["video", "top_s"]).reset_index(drop=True)
 tops["flag"] = flagged(tops["elbow_top"], lock.threshold_online, "below")
@@ -137,7 +113,6 @@ for q, d in lock_summary.groupby("quality"):
     print(f"  {q}: tops {d.tops.sum()}, alerts every flag {d.alerts_every_flag.sum()}, "
           f"2 in a row {d.alerts_2_in_a_row.sum()}")
 
-# per video: share of reps flagged by each error (bad videos should be higher)
 per_video = []
 for (video, q), d in reps.groupby(["video", "quality"]):
     rec = {"video": video, "quality": q, "reps": len(d), "label_audit": LABEL_AUDIT_EXCLUDE.get(video, "")}
@@ -148,7 +123,6 @@ for (video, q), d in reps.groupby(["video", "quality"]):
     rec["incomplete_tops"] = len(i)
     rec["any_%"] = np.nanmax([rec[f"{e}_%"] for e in ERRORS])
     per_video.append(rec)
-# videos where the counter found no rep still need a row (e.g. arms never straightened)
 for video, i in inc.groupby("video"):
     if video not in reps.video.values:
         per_video.append({"video": video, "quality": i.quality.iloc[0], "reps": 0, "incomplete_tops": len(i),
@@ -168,7 +142,6 @@ json.dump({"source": "Mendeley push_up side, train subjects, quality >= cut-off"
            "errors": {e: r.to_dict() for e, r in thr.iterrows()}},
           open(OUTPUT_DIR / "push_up_thresholds.json", "w"), indent=1, default=float)
 
-# Figure: per error, counted reps of good vs bad videos (online), threshold + 95% CI band
 PASS, FAIL, INK, MUTED = "#2a78d6", "#eb6834", "#2b2b2b", "#6b6b6b"
 LABEL = {"hip_bend_min": "min hip bend per rep (deg, < 0 = sag)",
          "hip_bend_max": "max hip bend per rep (deg, > 0 = pike)",

@@ -1,14 +1,3 @@
-"""Spoken feedback, fully local (CLAUDE.md decision 32).
-
-1. Every message in feedback_messages.py is rendered ONCE to a WAV clip in outputs/audio_cache/,
-   file name = hash of the text (an edited message gets a new clip automatically).
-   Rendering chain: pyttsx3 (macOS NSSpeechSynthesizer / Windows SAPI5) -> on macOS `say -o` ->
-   last resort a short beep made with numpy. Every clip is checked by reading it back as WAV.
-2. Playback: ONE audio thread with a queue, so two sounds never overlap. When cues pile up the latest
-   one wins; the same text is not repeated within REPEAT_S seconds.
-No speech is synthesised during the movement: the delay between a detection and its sound is only the
-queue + the audio device (measured in Sprint 5).
-"""
 import hashlib
 import os
 import platform
@@ -25,13 +14,12 @@ import numpy as np
 import feedback_messages as fm
 from config import OUTPUT_DIR
 
-CACHE_DIR = Path(os.environ.get("POSEVO_AUDIO_CACHE") or OUTPUT_DIR / "audio_cache")   # env: tests
+CACHE_DIR = Path(os.environ.get("POSEVO_AUDIO_CACHE") or OUTPUT_DIR / "audio_cache")
 REPEAT_S = 3.0
 BEEP_RATE = 22050
 
 
 def all_messages():
-    """Every text the app can speak: corrections, incomplete-movement messages, good rep, setup ready."""
     texts = {t for items in fm.CORRECTIONS.values() for t, _ in items.values()}
     return sorted(texts | {fm.GOOD_REP, fm.SETUP["ready"]} | set(fm.COUNTDOWN.values()))
 
@@ -41,7 +29,6 @@ def clip_path(text):
 
 
 def read_wav(path):
-    """(samples float32 in -1..1, mono, sample rate) or None if the file is not a readable PCM WAV."""
     try:
         with wave.open(str(path), "rb") as w:
             rate, n, ch, width = w.getframerate(), w.getnframes(), w.getnchannels(), w.getsampwidth()
@@ -88,7 +75,6 @@ def beep(rate=BEEP_RATE, freq=880, dur=0.18):
 
 
 def render(text, force=False):
-    """Make sure the clip for `text` exists; returns (path, method)."""
     path = clip_path(text)
     if path.exists() and not force and read_wav(path) is not None:
         return path, "cached"
@@ -109,14 +95,10 @@ def render(text, force=False):
 
 
 def render_all(force=False):
-    """Pre-render every message (run once at start-up; also after an admin edits a message)."""
     return {t: render(t, force)[1] for t in all_messages()}
 
 
 class AudioPlayer:
-    """One playback thread. say(text) queues a cue; only the newest waiting cue is played, and the same
-    text is skipped if it was played less than REPEAT_S ago."""
-
     def __init__(self, repeat_s=REPEAT_S, play_fn=None):
         self.repeat_s = repeat_s
         self.muted = False
@@ -124,7 +106,7 @@ class AudioPlayer:
         self._last = {}
         self._clips = {}
         self._play_fn = play_fn or self._play_sounddevice
-        self.played = []          # (time, text) log, for latency tests
+        self.played = []
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
@@ -134,7 +116,7 @@ class AudioPlayer:
 
     def _latest(self):
         item = self._q.get()
-        while True:                       # cues piled up: keep only the latest
+        while True:
             try:
                 item = self._q.get_nowait()
             except queue.Empty:
@@ -166,7 +148,7 @@ class AudioPlayer:
         clip = self._clip(text)
         if clip is not None:
             sd.play(clip[0], clip[1])
-            sd.wait()                     # blocks this thread only: next cue waits, no overlap
+            sd.wait()
 
     def close(self):
         self._q.put((0, None))

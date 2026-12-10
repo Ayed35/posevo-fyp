@@ -1,7 +1,3 @@
-"""Counter continuity (bug of 24 Nov 2026: on the webcam the squat counter stopped after 2 reps).
-The counter must keep counting over a whole set, the state must go back to 'up' after every rep, and
-a failure in the rep evaluation (form checks) or in the frame processing must NEVER stop the counting.
-Run:  pytest -v tests/test_counter_continuity.py"""
 import sys
 from pathlib import Path
 
@@ -19,7 +15,6 @@ from test_live_engine import H, W, side_frame, wave  # noqa: E402
 
 
 def engine_after_body_check(fps):
-    """As in the app: body check on a standing person -> ready -> 'Start workout'."""
     eng = LiveEngine("squat", fps)
     for _ in range(int(CHECK_HOLD_S * fps) + 1):
         res = eng.update(side_frame(), W, H)
@@ -30,7 +25,6 @@ def engine_after_body_check(fps):
 
 
 def one_rep(fps, low=60, period_s=2.4, pause_s=0.5):
-    """Knee angles of ONE squat (standing pause, down, up)."""
     return wave(1, low, period_s=period_s, fps=fps, pause_s=pause_s)[:-int(fps)]
 
 
@@ -40,19 +34,18 @@ def test_ten_reps_in_a_row_all_counted_and_state_back_to_up(fps):
     for i in range(10):
         for k in one_rep(fps):
             eng.update(side_frame(k), W, H)
-        for _ in range(int(0.5 * fps)):            # standing between reps
+        for _ in range(int(0.5 * fps)):
             eng.update(side_frame(175), W, H)
         assert eng.counter.count == i + 1, f"rep {i + 1} not counted"
         assert eng.counter.state == "up", f"state after rep {i + 1}: {eng.counter.state}"
         assert not eng.pending, "rep evaluation still waiting"
-        assert len(eng.rep_quality) == i + 1        # every rep was evaluated
+        assert len(eng.rep_quality) == i + 1
     assert eng.eval_errors == []
     s = eng.summary()
     assert s["reps"] == 10 and s["clean_reps"] + s["correction_reps"] == 10 and s["unchecked_reps"] == 0
 
 
 def test_ten_reps_with_tracking_gaps_and_jitter():
-    """Webcam-like signal: +-2 deg jitter, one frame in 8 without a person."""
     rng = np.random.default_rng(1)
     eng = engine_after_body_check(30.0)
     knees = wave(10, 60) + [175] * 30
@@ -84,8 +77,7 @@ def test_failing_rep_evaluation_never_stops_the_counter():
 
 
 def test_recv_exception_is_logged_and_stream_continues(caplog):
-    """An exception in the video callback used to stop streamlit-webrtc's worker silently."""
-    proc = camera.PosevoProcessor.__new__(camera.PosevoProcessor)   # no camera, no model
+    proc = camera.PosevoProcessor.__new__(camera.PosevoProcessor)
     proc.exercise, proc.frame_errors = "squat", 0
     proc.log = camera.get_logger()
     calls = []
@@ -100,8 +92,8 @@ def test_recv_exception_is_logged_and_stream_continues(caplog):
     frame = av.VideoFrame.from_ndarray(np.zeros((8, 8, 3), np.uint8), format="bgr24")
     proc.log.addHandler(caplog.handler)
     try:
-        assert proc.recv(frame) is frame            # failed frame: shown unchanged, no exception
-        assert proc.recv(frame) == "processed"      # the next frame is processed normally
+        assert proc.recv(frame) is frame
+        assert proc.recv(frame) == "processed"
     finally:
         proc.log.removeHandler(caplog.handler)
     assert proc.frame_errors == 1

@@ -1,19 +1,3 @@
-"""Step 12: shoulder press thresholds from Mendeley FRONT videos, TRAIN subjects only (splits.json),
-videos that pass the quality cut-off. Labels are per video (good / bad, no error type), so as for the
-push-up: threshold = 95th / 5th percentile of the reps in GOOD videos, checked on BAD videos.
-Label audit (decision 23): 022 good is left out of the GOOD calibration set (real incomplete lockout).
-Weak checks (decision 24): depth and asymmetry use the conservative end of their 95% CI (fewer false
-alerts) and are mild cues ("advice"), because of the visual evidence (021 good: depth threshold too
-strict; 001 good: asymmetry flags from a tracking error under the face blur).
-Errors (both arms by image x, shoulder_press.py):
-  incomplete_lockout : arms not straight overhead -> straightest elbow angle in the rep, worse arm (fail if below)
-  not_low_enough     : dumbbells not lowered      -> lowest elbow angle around the rep, worse arm (fail if above)
-  asymmetry          : one arm higher than the other -> max |left - right wrist height| / arm (fail if above),
-                       only on frames where both arms are valid (decision 12)
-Run:  python 12_shoulder_calibration.py
-Outputs: outputs/shoulder_rep_features.csv, outputs/shoulder_thresholds.csv/.json, outputs/shoulder_validation.csv,
-         outputs/shoulder_calibration.png
-"""
 import json
 
 import numpy as np
@@ -33,10 +17,7 @@ ERRORS = {
     "not_low_enough": ("depth_worse_arm", "above", "dumbbells not lowered to about shoulder level"),
     "asymmetry": ("asymmetry_max", "above", "one arm higher than the other"),
 }
-# Label audit (Ayed, 2026-11-08, outputs/shoulder_suspect_good_*.png): left out of the GOOD
-# calibration set only (not removed from the dataset; still listed in the video-level table)
 LABEL_AUDIT_EXCLUDE = {"subject_022_shoulder_good_front.mp4": "real incomplete lockout, elbows 128-132 deg at the top"}
-# conservative threshold = end of the 95% CI that reduces false alerts (decision 24)
 USE_CI_EDGE = {"not_low_enough", "asymmetry"}
 LABEL = {"lockout_worse_arm": "straightest elbow angle in the rep, worse arm (deg)",
          "depth_worse_arm": "lowest elbow angle, worse arm (deg)",
@@ -72,7 +53,7 @@ reps = pd.DataFrame(rows)
 reps.to_csv(OUTPUT_DIR / "shoulder_rep_features.csv", index=False)
 counted = reps.dropna(subset=["rep"])
 good_all, bad = counted[counted.quality == "good"], counted[counted.quality == "bad"]
-good = good_all[~good_all.video.isin(LABEL_AUDIT_EXCLUDE)]   # calibration set after the label audit
+good = good_all[~good_all.video.isin(LABEL_AUDIT_EXCLUDE)]
 print(f"Label audit: {len(good_all) - len(good)} reps of {len(LABEL_AUDIT_EXCLUDE)} good video(s) left out "
       f"of the good calibration set")
 per_video_counts = reps.groupby("video")["rep"].count()
@@ -109,9 +90,6 @@ for e, r in thr.iterrows():
           f"CI [{r.ci_low:.2f}, {r.ci_high:.2f}] flagged good {r.flagged_good_pct}% bad {r.flagged_bad_pct}% "
           f"sep {r.separation:.2f}")
 
-# video level (as for the push-up): each bad video usually has ONE kind of error, so look at the
-# share of its reps flagged by each error, plus the incomplete_bottom events ("Press all the way up"
-# for presses that are never finished and therefore not counted, e.g. 003 bad)
 per_video = []
 for (video, q), d in reps.groupby(["video", "quality"]):
     c = d.dropna(subset=["rep"])

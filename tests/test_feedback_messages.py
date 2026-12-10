@@ -1,4 +1,3 @@
-"""Every calibrated criterion must have an English correction message (decision 15).  Run:  pytest -v"""
 import json
 import sys
 from pathlib import Path
@@ -34,7 +33,6 @@ def test_every_shoulder_error_has_a_message():
 
 
 def test_conservative_shoulder_checks_are_mild_cues():
-    """Decision 24: depth and asymmetry use the conservative CI end and are 'advice'."""
     errors = json.loads((ROOT / "outputs" / "shoulder_thresholds.json").read_text())["errors"]
     for name in ("not_low_enough", "asymmetry"):
         e = errors[name]

@@ -1,16 +1,3 @@
-"""Motion graphics of the POSEVO interface: CSS keyframes + inline SVG only (no JavaScript library).
-- Stick figures (generic, our own design) for the five exercises, built as nested SVG groups that rotate
-  around their joints (a "puppet": shin around the ankle, thigh around the knee, ...). The joint angles at
-  the top and bottom of each movement were solved once with simple 2-link inverse kinematics so the feet
-  stay on the floor (REPORT_NOTES 2026-11-24).
-- The knee-angle read-out on the sign-in screen is a CSS counter driven by a registered custom property
-  (@property --knee), animated with the SAME keyframe percentages and easing as the figure.
-- Count-up numbers (summary/stat cards) use @property --n; the real number stays in the page text
-  (screen readers, tests) and the animated copy is drawn with ::after.
-- Every animation stops under prefers-reduced-motion (rule in ui_common.CSS).
-Entrance animations sit on HTML that is re-created only when its content changes, so a Streamlit rerun with
-the same content does not replay them. Panels refreshed every 0.4 s on the workout page use no entrance
-animation (class "still"), so nothing blinks."""
 import html
 
 
@@ -31,8 +18,6 @@ def _joint(x, y, r=5.5):
 
 
 def _g(cls, ox, oy, inner):
-    """A group that rotates around (ox, oy) with the keyframes '<cls>'. The start pose is also written inline, so a
-    figure without animation (reduced motion, camera placeholder) still stands in the right pose."""
     stand = KF[cls][0] if cls in KF else "none"
     return f'<g class="{cls}" style="transform-origin:{ox}px {oy}px;transform:{stand}">{inner}</g>'
 
@@ -45,10 +30,7 @@ def _floor(x1, x2, y):
     return f'<line class="fl" x1="{x1}" y1="{y}" x2="{x2}" y2="{y}"/>'
 
 
-# ---------------------------------------------------------------- figures (side view, facing right)
-
 def _squat():
-    # standing: ankle (100,250) knee (100,180) hip (100,110) shoulder (100,30); arm 70
     arm = _g("sq-arm", 100, 30, _line(100, 30, 100, 100) + _joint(100, 100, 4.5))
     torso = _g("sq-torso", 100, 110, _line(100, 110, 100, 30) + _head(104, 11) + arm + _joint(100, 30))
     thigh = _g("sq-thigh", 100, 180, _line(100, 180, 100, 110) + torso + _joint(100, 110))
@@ -57,7 +39,6 @@ def _squat():
 
 
 def _deadlift():
-    # standing: ankle (100,250) knee (100,185) hip (100,115) shoulder (100,35); arm 88 -> bar at (100,123)
     arm = _g("dl-arm", 100, 35, _line(100, 35, 100, 123) + '<circle class="plate" cx="100" cy="123" r="20"/>'
              + _joint(100, 123, 4.5))
     torso = _g("dl-torso", 100, 115, _line(100, 115, 100, 35) + _head(103, 18) + arm + _joint(100, 35))
@@ -67,7 +48,6 @@ def _deadlift():
 
 
 def _lunge():
-    # hip (85,124) moves down 48; legs hang from the hip (thigh 68, shin 68) and rotate to keep the feet down
     leg = lambda p: _g(f"lu-{p}t", 85, 124, _line(85, 124, 85, 192) + _g(f"lu-{p}s", 85, 192, _line(85, 192, 85, 260))
                        + _joint(85, 192))
     upper = _line(85, 124, 85, 44) + _head(88, 27) + _line(85, 44, 85, 112) + _joint(85, 44) + _joint(85, 112, 4.5)
@@ -76,7 +56,6 @@ def _lunge():
 
 
 def _push_up():
-    # feet (20,98) are the pivot; shoulder 125 along the body; arm 22 + 22 down to the hands
     fore = _g("pu-fore", 145, 120, _line(145, 120, 145, 142) + _joint(145, 142, 4))
     arm = _g("pu-up", 145, 98, _line(145, 98, 145, 120) + fore + _joint(145, 120, 4.5))
     body = _g("pu-body", 20, 98, _line(20, 98, 145, 98) + _head(160, 94, 10) + arm + _joint(82, 98)
@@ -85,7 +64,6 @@ def _push_up():
 
 
 def _shoulder():
-    # front view: shoulders (70,80) (130,80); upper arm 30 + forearm 30 pointing up in the local frame
     def arm(p, x):
         fore = _g(f"sp-{p}f", x, 50, _line(x, 50, x, 20) + _joint(x, 20, 4.5))
         return _g(f"sp-{p}u", x, 80, _line(x, 80, x, 50) + fore + _joint(x, 50, 4.5))
@@ -101,7 +79,6 @@ FIGURES = {"squat": _squat, "push_up": _push_up, "lunge": _lunge, "deadlift": _d
 
 
 def figure(exercise, cls="", delay=0.0):
-    """Inline SVG of the animated stick figure for one exercise. delay < 0 starts mid-movement."""
     inner, box = FIGURES[exercise]()
     return (f'<svg class="pv-fig fig-{exercise} {cls}" viewBox="{box}" role="img" '
             f'aria-label="Animated stick figure: {esc(exercise.replace("_", " "))}" '
@@ -109,27 +86,19 @@ def figure(exercise, cls="", delay=0.0):
 
 
 def _kf(name, stand, bottom, extra=""):
-    """Keyframes: standing 0-12 %, bottom 50-58 %, standing 100 % (one rep)."""
     return (f"@keyframes {name}{{0%,12%,100%{{transform:{stand}}}50%,58%{{transform:{bottom}}}{extra}}}")
 
 
-# keyframe angles (2-link IK, solved once, see the docstring): group -> (start pose, bottom pose)
 KF = {
-    # squat: shin 3 -> 30, thigh -5 -> -105 (knee 175 -> 75), torso 2 -> 110, arm 0 -> -125
     "sq-shin": ("rotate(3deg)", "rotate(30deg)"), "sq-thigh": ("rotate(-5deg)", "rotate(-105deg)"),
     "sq-torso": ("rotate(2deg)", "rotate(110deg)"), "sq-arm": ("rotate(0deg)", "rotate(-125deg)"),
-    # deadlift (conventional start): shin 0 -> 6.8, thigh 0 -> -83.9, torso 0 -> 142.1, arm 0 -> -65
     "dl-shin": ("rotate(0deg)", "rotate(6.8deg)"), "dl-thigh": ("rotate(0deg)", "rotate(-83.9deg)"),
     "dl-torso": ("rotate(0deg)", "rotate(142.1deg)"), "dl-arm": ("rotate(0deg)", "rotate(-65deg)"),
-    # lunge: hip down 48; front thigh -41.4 -> -89.9, shin 24.2 -> 92.5; back thigh 16.9 -> -0.8, shin 27 -> 92.5
     "lu-hip": ("translateY(0)", "translateY(48px)"), "lu-ft": ("rotate(-41.4deg)", "rotate(-89.9deg)"),
     "lu-fs": ("rotate(24.2deg)", "rotate(92.5deg)"), "lu-bt": ("rotate(16.9deg)", "rotate(-0.8deg)"),
     "lu-bs": ("rotate(27deg)", "rotate(92.5deg)"),
-    # push-up: body -18 -> -8 around the feet, upper arm 18 -> 80.8, forearm 0 -> -120.2
     "pu-body": ("rotate(-18deg)", "rotate(-8deg)"), "pu-up": ("rotate(18deg)", "rotate(80.8deg)"),
     "pu-fore": ("rotate(0deg)", "rotate(-120.2deg)"),
-    # shoulder press (front): the press is UP, so the bottom pose (elbows out, forearms up) is the start (0 %)
-    # and the top (arms straight) is the middle of the rep
     "sp-lu": ("rotate(-90deg)", "rotate(-30deg)"), "sp-lf": ("rotate(90deg)", "rotate(0deg)"),
     "sp-ru": ("rotate(90deg)", "rotate(30deg)"), "sp-rf": ("rotate(-90deg)", "rotate(0deg)"),
     "sp-bar": ("translateY(0)", "translateY(-22px)"),
@@ -234,7 +203,6 @@ MOTION_CSS = FIGURE_CSS + """
 
 
 def hero_title(lines):
-    """Hero heading revealed word by word. lines: list of strings (one per line)."""
     out, i = [], 0
     for line in lines:
         words = []
@@ -258,15 +226,11 @@ def marquee(names):
 
 
 def count_up(value, delay=0.0):
-    """An integer that counts up from 0 (the real value stays in the text for screen readers and tests)."""
     return (f'<span class="pv-cnt" style="--to:{int(value)};--cd:{delay:.2f}s">'
             f'<span class="pv-sr">{int(value)}</span></span>')
 
 
 def donut(parts, centre, label, group=None):
-    """parts: [(label, count, colour)]; draws each part in turn (stroke-dasharray, pathLength 100).
-    group = (title, total, n): the first n parts are listed under one heading, e.g. Clean 7 = Perfect 4 + With tips 3,
-    so the legend says the same thing as the stat cards."""
     total = sum(n for _, n, _ in parts)
     segs, start, legend = [], 0.0, []
     for k, (name, n, colour) in enumerate(parts):
@@ -285,8 +249,6 @@ def donut(parts, centre, label, group=None):
 
 
 def camera_placeholder(exercise, view, hint):
-    """16:9 camera area shown while the camera is off: the exercise's start pose (still) inside a whole-body frame
-    guide, a floor line where the feet go, and the main placement hint. Inline SVG + CSS only."""
     wide = exercise == "push_up"
     return (f'<div class="pv-camoff" role="img" aria-label="Camera off. {esc(hint)}">'
             f'<div class="pv-guide{" wide" if wide else ""}"><span class="tag">Whole body inside this frame</span>'

@@ -1,7 +1,3 @@
-"""MediaPipe Tasks PoseLandmarker for the live webcam (VIDEO mode, decision 5 / 31).
-Frames are processed in memory only; nothing is saved (privacy, decision 31).
-num_poses = 2 so the body check can see a second person ("one person only"); the analysed person
-is the larger one in the image."""
 import time
 
 import cv2
@@ -25,11 +21,10 @@ class LivePose:
         self._last_ts = -1
 
     def detect(self, bgr):
-        """(landmarks of the main person {name: (x_px, y_px, visibility)} or None, number of people)."""
         h, w = bgr.shape[:2]
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
         ts = int(time.monotonic() * 1000)
-        ts = max(ts, self._last_ts + 1)          # VIDEO mode needs strictly increasing timestamps
+        ts = max(ts, self._last_ts + 1)
         self._last_ts = ts
         result = self.landmarker.detect_for_video(image, ts)
         people = []

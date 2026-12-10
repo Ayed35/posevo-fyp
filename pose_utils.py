@@ -1,4 +1,3 @@
-"""Pose extraction and joint-angle helpers (MediaPipe Tasks PoseLandmarker)."""
 import math
 from pathlib import Path
 
@@ -10,19 +9,15 @@ from mediapipe.tasks.python import vision
 
 from config import DATASET_DIR, MODEL_PATH, OUTPUT_DIR
 
-# MediaPipe BlazePose landmark indices
 LM = {
     "l_shoulder": 11, "r_shoulder": 12, "l_elbow": 13, "r_elbow": 14,
     "l_wrist": 15, "r_wrist": 16, "l_hip": 23, "r_hip": 24,
     "l_knee": 25, "r_knee": 26, "l_ankle": 27, "r_ankle": 28,
 }
-# Feet, used for the heel-lift check on ALEX frames. Kept apart from LM so the existing Mendeley
-# landmark cache (built from LM) stays valid.
 LM_FEET = {"l_heel": 29, "r_heel": 30, "l_foot_index": 31, "r_foot_index": 32}
 
 
 def joint_angle(a, b, c):
-    """Angle ABC in degrees (0-180) at vertex b, using atan2 on the two vectors b->a and b->c."""
     ang = math.degrees(math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(a[1] - b[1], a[0] - b[0]))
     ang = abs(ang)
     return 360 - ang if ang > 180 else ang
@@ -38,8 +33,6 @@ def make_landmarker(mode=vision.RunningMode.VIDEO):
 
 
 def extract_video_landmarks(video_path, names=None):
-    """Return (fps, frames) where frames is a list of per-frame dicts:
-    {name: (x_px, y_px, visibility)} or None when no person was detected. names: landmark set (default LM)."""
     names = names or LM
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -58,7 +51,6 @@ def extract_video_landmarks(video_path, names=None):
             result = landmarker.detect_for_video(image, int(i * 1000 / fps))
             if result.pose_landmarks:
                 lms = result.pose_landmarks[0]
-                # pixel coordinates so angles are not distorted by the frame's aspect ratio
                 frames.append({n: (lms[k].x * w, lms[k].y * h, lms[k].visibility) for n, k in names.items()})
             else:
                 frames.append(None)
@@ -68,9 +60,6 @@ def extract_video_landmarks(video_path, names=None):
 
 
 def load_landmarks(video_path, feet=False):
-    """Same output as extract_video_landmarks, cached in outputs/landmark_cache/ so each video
-    goes through MediaPipe only once. Delete the cache folder if LM or the model changes.
-    feet=True also extracts heel and toe (LM_FEET), cached in a separate '__feet' file."""
     names_map = {**LM, **LM_FEET} if feet else LM
     video_path = Path(video_path)
     try:
@@ -96,7 +85,6 @@ def load_landmarks(video_path, feet=False):
 
 
 def best_side(frames, joints=("hip", "knee", "ankle")):
-    """Pick the body side ('l' or 'r') the camera sees better, by mean landmark visibility."""
     score = {"l": 0.0, "r": 0.0}
     for f in frames:
         if f:
@@ -106,9 +94,6 @@ def best_side(frames, joints=("hip", "knee", "ankle")):
 
 
 def relabel_by_x(frames):
-    """Front view: MediaPipe swaps the left/right labels between frames (CLAUDE.md decision 12).
-    Re-key every joint by image position instead: 'il_<joint>' = point with the smaller x
-    (image-left), 'ir_<joint>' = the other one. Use side='il' / 'ir' afterwards."""
     joints = sorted({n[2:] for n in LM})
     out = []
     for f in frames:

@@ -1,12 +1,3 @@
-"""Step 10: lunge thresholds from ALEX-GYM-1 lateral frames, TRAIN persons only (splits.json).
-Same method as the squat (06_squat_calibration.py): per-frame features replayed through
-OnlineAngleFilter (live) and smooth_angles (offline) at 30 fps from 16 sampled frames; rep values
-from measured samples only; threshold = best balanced accuracy on train; 95% CI by resampling videos.
-Only the LATERAL criteria are used (the app films the lunge from the side, decision 2).
-Run:  python 10_lunge_calibration.py
-Outputs: outputs/lunge_rep_features.csv, outputs/lunge_thresholds.csv/.json, outputs/lunge_auc_matrix.csv,
-         outputs/lunge_calibration.png
-"""
 import json
 
 import numpy as np
@@ -20,31 +11,26 @@ from calibration import (PASS_PCT, best_threshold, bootstrap_pass_ci, evaluate_t
                          pass_threshold)
 from config import OUTPUT_DIR
 from features import knee_height, lunge_legs, trunk_lean
-from rep_features import MIN_MEASURED, lunge_rep_values  # shared with the live engine
+from rep_features import MIN_MEASURED, lunge_rep_values
 from signal_utils import check_angle, reference_lengths
 
-DT = 0.15            # assumed time step between the 16 frames (as for the squat)
+DT = 0.15
 N_BOOT = 1000
 KNEE = ("hip", "knee", "ankle")
 HIP = ("shoulder", "hip", "knee")
 BONE_TOL = 0.30
-# criterion -> (xlsx column, feature, meaning); features chosen from the criterion's wording
 CRITERIA = {
     "front_knee_90": ("Bend knees slowly 90° (0.5 point) L", "front_knee_min", "min front knee angle (deg)"),
     "back_knee_low": ("Back knee is just above the floor (0.5 point) L", "back_knee_min",
                       "min back-knee height above floor / shin"),
     "straight_back": ("Straight back (0.5 point) L", "trunk_max", "max trunk lean from vertical (deg), proxy"),
 }
-# mild cue with a conservative threshold: the end of the 95% CI that reduces false alerts
-# (straight back: decision 21, as the squat; back knee: decision 24, AUC 0.67 < 0.7)
 USE_CI_EDGE = {"straight_back", "back_knee_low"}
-# Decision 34: front knee (separation >= 0.7) uses the specificity-first rule (calibration.pass_threshold)
 PASS_RULE = {"front_knee_90"}
 FEATURES = ["front_knee_min", "back_knee_min", "back_knee_angle_min", "trunk_max"]
 
 
 def frame_series(frames, refs):
-    """Per-frame raw values; front/back legs chosen per frame by knee height (features.lunge_legs)."""
     n = len(frames)
     s = {k: np.full(n, np.nan) for k in ("front_knee", "back_knee", "back_height", "trunk")}
     for i, f in enumerate(frames):
@@ -54,7 +40,7 @@ def frame_series(frames, refs):
         a, _ = check_angle(f, front, KNEE, refs[front], "ankle", bone_tol=BONE_TOL)
         if a is not None:
             s["front_knee"][i] = a
-        b, _ = check_angle(f, back, KNEE, refs[back], None, bone_tol=BONE_TOL)  # back ankle is not lowest
+        b, _ = check_angle(f, back, KNEE, refs[back], None, bone_tol=BONE_TOL)
         if b is not None:
             s["back_knee"][i] = b
             s["back_height"][i] = knee_height(f, back, refs[back][1])
@@ -68,8 +54,6 @@ def compute(reps, frames_by_row, dt):
     rows = []
     for video, group in reps.groupby("Num Video Lateral"):
         vf = [f for r in group.index for f in frames_by_row[r]]
-        # bone references per label; left and right legs have about the same length, so a label
-        # swap between frames does not break the +-30% check
         refs = {s: reference_lengths(vf, s, KNEE) for s in ("l", "r")}
         refs.update({f"hip_{s}": reference_lengths(vf, s, HIP) for s in ("l", "r")})
         for r in group.index:
@@ -104,7 +88,7 @@ print(f"Train reps: {len(train)} from {train['Num Video Lateral'].nunique()} vid
 df.to_csv(OUTPUT_DIR / "lunge_rep_features.csv", index=False)
 
 rng = np.random.default_rng(42)
-pass_rng = np.random.default_rng(34)   # decision 34 CIs; separate so the previous CIs stay reproducible
+pass_rng = np.random.default_rng(34)
 rows = []
 for c, (_, feat, meaning) in CRITERIA.items():
     on = best_threshold(used[f"{feat}_online"], used[c] == 0)
@@ -121,7 +105,7 @@ for c, (_, feat, meaning) in CRITERIA.items():
     for col in ("threshold", "ci_low", "ci_high", "sensitivity", "specificity", "balanced_accuracy"):
         rec[f"{col}_previous"] = rec[col]
     rec["pass_flagged_previous_%"] = flagged_pct(x[passed], rec["threshold"], on["fail_if"])
-    if c in PASS_RULE:     # decision 34: specificity first (mild cues keep decision 24)
+    if c in PASS_RULE:
         rec["threshold"] = pass_threshold(x, passed, on["fail_if"])
         rec["ci_low"], rec["ci_high"] = bootstrap_pass_ci(used, f"{feat}_online", c, on["fail_if"], pass_rng)
         rec.update(evaluate_threshold(x, used[c] == 0, rec["threshold"], on["fail_if"]))

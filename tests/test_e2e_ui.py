@@ -1,20 +1,3 @@
-"""End-to-end UI tests in a real browser (Playwright + Chromium) against a real `streamlit run app.py`
-(step 1d of the webcam/UI test plan, 9 Dec 2026; report 5.2 functional testing).
-
-Everything runs on a TEMPORARY database (POSEVO_DB), never outputs/posevo.db; the error log and the voice-clip
-cache of the test server are temporary folders too (POSEVO_ERROR_LOG, POSEVO_AUDIO_CACHE). No camera is used.
-Each test makes its own accounts (unique names), so the tests do not depend on each other's order.
-
-Admin:    add user (one-time password shown once), reset password, deactivate / activate, delete (with the
-          confirmation step), exercise off / on, sensitivity, edit a feedback message (+ new voice clip).
-User:     edit profile, voice cues off, change password (current + new + confirm), download CSV, delete history,
-          delete account.
-Security: a normal user cannot open Users / Settings (no button, no direct URL), lock-out after 5 wrong passwords,
-          no password or hash in any page or in the CSV, a deactivated account cannot sign in, a one-time
-          password works only once.
-
-Needs:  pip install playwright && python -m playwright install chromium   (skipped if missing)
-Run:    pytest -v tests/test_e2e_ui.py      (about 2-3 minutes: one server, one browser per test)"""
 import itertools
 import os
 import socket
@@ -35,7 +18,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 expect = sync_api.expect
 
 ADMIN, ADMIN_PW = "boss", "Boss-pass-2026"
-TIMEOUT = 20_000                        # ms: one Streamlit rerun takes well under a second here
+TIMEOUT = 20_000
 LOOK_ALIKES = set("Oo0Il1")
 _ids = itertools.count(1)
 expect.set_options(timeout=TIMEOUT)
@@ -49,7 +32,6 @@ def _free_port():
 
 @pytest.fixture(scope="module")
 def server(tmp_path_factory):
-    """One app server on a free port with a temporary database, log and audio cache."""
     tmp = tmp_path_factory.mktemp("e2e")
     db = tmp / "e2e.db"
     s = Store(db)
@@ -73,7 +55,7 @@ def server(tmp_path_factory):
     yield {"url": url, "store": s, "admin": s.find_user(ADMIN), "tmp": tmp}
     proc.terminate()
     proc.wait(timeout=20)
-    fm.set_overrides({})          # this process's message texts back to the defaults for the other tests
+    fm.set_overrides({})
 
 
 @pytest.fixture(scope="module")
@@ -81,7 +63,7 @@ def browser():
     with sync_api.sync_playwright() as p:
         try:
             b = p.chromium.launch()
-        except Exception as e:                       # chromium not installed
+        except Exception as e:
             pytest.skip(f"Chromium for Playwright is not installed: {e}")
         yield b
         b.close()
@@ -92,15 +74,12 @@ def page(browser, server):
     ctx = browser.new_context(viewport={"width": 1440, "height": 1100}, accept_downloads=True)
     pg = ctx.new_page()
     pg.set_default_timeout(TIMEOUT)
-    pg.seen = []                     # HTML of every screen this test looked at (scanned for secrets)
+    pg.seen = []
     yield pg
     ctx.close()
 
 
-# ------------------------------------------------------------------ helpers
-
 def new_user(server, prefix="u", password="User-pass-123", **kw):
-    """A fresh account made directly in the database (unique name per test)."""
     name = f"{prefix}{next(_ids)}{int(time.time() * 1000) % 100000}"
     return server["store"].create_user(name, name.capitalize(), password, actor=server["admin"], **kw), password
 
@@ -140,7 +119,6 @@ def nav(page, label, text):
 
 
 def wait_for(fn, timeout=10.0):
-    """Polls the database until fn() is true (the app writes it from another process)."""
     end = time.time() + timeout
     while time.time() < end:
         if fn():
@@ -150,9 +128,8 @@ def wait_for(fn, timeout=10.0):
 
 
 def manage(page, user_id):
-    """Opens the user's Manage menu on the Users page and returns its content."""
     body = page.locator('[data-testid="stPopoverBody"]').filter(has=page.locator(f".st-key-reset-{user_id}"))
-    if not body.is_visible():                 # the menu stays open after an action in it (Streamlit popover)
+    if not body.is_visible():
         page.locator(f".st-key-manage-{user_id}").get_by_role("button").first.click()
     expect(body).to_be_visible()
     return body
@@ -177,8 +154,6 @@ def save_settings(page):
     expect(page.get_by_text("Changes saved.").first).to_be_visible()
 
 
-# ------------------------------------------------------------------ admin
-
 def test_admin_add_user_one_time_password_shown_once(page, server):
     sign_in_ok(page, server, ADMIN, ADMIN_PW, "Accounts on this device")
     username = f"new{next(_ids)}{int(time.time()) % 10000}"
@@ -191,7 +166,7 @@ def test_admin_add_user_one_time_password_shown_once(page, server):
     assert len(temp) == TEMP_LENGTH and not set(temp) & LOOK_ALIKES
     u = server["store"].find_user(username)
     assert u is not None and u.must_change and u.role == "user"
-    nav(page, "Settings", "Feedback messages")              # shown once: gone when the page is opened again
+    nav(page, "Settings", "Feedback messages")
     nav(page, "Users", "Accounts on this device")
     expect(page.get_by_text(f"@{username}").first).to_be_visible()
     assert temp not in page.content()
@@ -204,9 +179,9 @@ def test_admin_reset_password(page, server):
     temp = shown_one_time_password(page, user.username)
     assert not set(temp) & LOOK_ALIKES
     s = server["store"]
-    assert s.authenticate(user.username, pw)[0] is None              # old password no longer works
+    assert s.authenticate(user.username, pw)[0] is None
     signed, _ = s.authenticate(user.username, temp)
-    assert signed is not None and signed.must_change                   # must change it at sign-in
+    assert signed is not None and signed.must_change
 
 
 def test_admin_deactivate_and_activate(page, server, browser):
@@ -225,7 +200,7 @@ def test_admin_delete_user_needs_confirmation(page, server):
     body = manage(page, user.id)
     body.get_by_role("button", name="Delete…").click()
     page.wait_for_timeout(800)
-    assert server["store"].get_user(user.id) is not None                 # first click only asks
+    assert server["store"].get_user(user.id) is not None
     body = manage(page, user.id) if not page.locator(f".st-key-del-{user.id}").is_visible() else body
     expect(page.get_by_text(f"Delete @{user.username} and all their sets?").first).to_be_visible()
     page.locator(f".st-key-del-{user.id}").get_by_role("button", name="Yes, delete").click()
@@ -247,10 +222,10 @@ def test_admin_exercise_off_hides_it_and_on_shows_it(page, server, browser):
     sign_in_ok(other, server, user.username, pw)
     assert other.locator(".st-key-excard-lunge").count() == 0
     expect(other.locator(".st-key-excard-squat")).to_be_visible()
-    page.locator(".st-key-on-lunge").locator("label").first.click()      # back on
+    page.locator(".st-key-on-lunge").locator("label").first.click()
     save_settings(page)
     assert wait_for(lambda: s.exercise_settings()["lunge"]["enabled"])
-    nav(other, "Workout", "Pick your exercise")               # a reload would sign out: open the page again
+    nav(other, "Workout", "Pick your exercise")
     expect(other.locator(".st-key-excard-lunge")).to_be_visible()
     other.context.close()
 
@@ -278,12 +253,10 @@ def test_admin_edit_message_makes_new_voice_clip(page, server):
     assert wait_for(lambda: s.message_overrides().get(("squat", "hips_below_knees")) == new_text)
     clips = list((server["tmp"] / "audio").glob("*.wav"))
     assert clips, "no voice clip was made for the edited message"
-    page.locator(".st-key-msg-squat-hips_below_knees input").fill("Go lower")     # back to the default
+    page.locator(".st-key-msg-squat-hips_below_knees input").fill("Go lower")
     save_settings(page)
     assert wait_for(lambda: ("squat", "hips_below_knees") not in s.message_overrides())
 
-
-# ------------------------------------------------------------------ user
 
 def test_user_edit_profile_and_voice_off(page, server):
     user, pw = new_user(server)
@@ -297,7 +270,7 @@ def test_user_edit_profile_and_voice_off(page, server):
     expect(page.get_by_text("Profile saved.").first).to_be_visible()
     u = server["store"].get_user(user.id)
     assert (u.display_name, u.experience, u.voice_on) == ("Changed Name", "advanced", False)
-    expect(page.get_by_text("CN", exact=True).first).to_be_visible()          # avatar initials follow the name
+    expect(page.get_by_text("CN", exact=True).first).to_be_visible()
 
 
 def test_user_change_password_current_new_confirm(page, server):
@@ -352,7 +325,7 @@ def test_user_delete_history(page, server):
     page.locator(".st-key-del-hist").get_by_role("button").click()
     expect(page.get_by_text("Workout history deleted.").first).to_be_visible()
     assert s.sets(user, user.id) == []
-    assert s.get_user(user.id) is not None                     # the account itself stays
+    assert s.get_user(user.id) is not None
 
 
 def test_user_delete_account(page, server):
@@ -367,13 +340,11 @@ def test_user_delete_account(page, server):
     assert s.get_user(user.id) is not None
     page.locator(".st-key-del-acc-pw input").fill(pw)
     page.locator(".st-key-del-acc").get_by_role("button").click()
-    expect(page.get_by_text("while you move").first).to_be_visible()       # signed out, back at sign in
+    expect(page.get_by_text("while you move").first).to_be_visible()
     assert s.get_user(user.id) is None
     sign_in(page, user.username, pw)
     expect(page.get_by_text("Wrong username or password.").first).to_be_visible()
 
-
-# ------------------------------------------------------------------ security
 
 def test_user_cannot_open_admin_pages(page, server):
     user, pw = new_user(server)
@@ -381,7 +352,6 @@ def test_user_cannot_open_admin_pages(page, server):
     bar = page.locator(".st-key-topnav")
     for label in ("Users", "Settings"):
         assert bar.get_by_role("button", name=label, exact=True).count() == 0
-    # direct attempts: query parameters and paths (the app keeps the page in the server-side session only)
     for path in ("/?page=admin_users", "/?page=admin_settings", "/admin_users", "/admin_settings",
                  "/?page=admin_progress&view_user=1"):
         page.goto(server["url"] + path)
@@ -398,7 +368,7 @@ def test_lock_out_after_five_wrong_passwords(page, server):
         sign_in(page, user.username, f"Wrong-pass-{i}00")
         expect(page.get_by_text("Wrong username or password.").first).to_be_visible()
         page.wait_for_timeout(300)
-    sign_in(page, user.username, pw)                            # right password, but locked now
+    sign_in(page, user.username, pw)
     expect(page.get_by_text("Too many attempts").first).to_be_visible()
     expect(page.get_by_text("Pick your exercise")).to_have_count(0)
 
@@ -454,7 +424,7 @@ def test_deactivated_while_signed_in_is_signed_out(page, server):
     sign_in_ok(page, server, user.username, pw)
     s.set_active(server["admin"], user.id, False)
     page.locator(".st-key-topnav").get_by_role("button", name="My progress", exact=True).click()
-    expect(page.get_by_text("while you move").first).to_be_visible()      # next click: signed out
+    expect(page.get_by_text("while you move").first).to_be_visible()
     expect(page.get_by_text("Recent sessions")).to_have_count(0)
 
 
@@ -474,7 +444,7 @@ def test_one_time_password_works_only_once(page, server):
     expect(page.get_by_text("Pick your exercise").first).to_be_visible()
     page.locator(".st-key-topnav").get_by_role("button", name="Sign out").click()
     expect(page.get_by_text("while you move").first).to_be_visible()
-    sign_in(page, user.username, temp)                                    # second use of the one-time password
+    sign_in(page, user.username, temp)
     expect(page.get_by_text("Wrong username or password.").first).to_be_visible()
     sign_in(page, user.username, new_pw)
     expect(page.get_by_text("Pick your exercise").first).to_be_visible()

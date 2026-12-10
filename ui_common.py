@@ -1,5 +1,3 @@
-"""Shared parts of the Streamlit screens: style (UI_SPEC visual system), the database handle, the signed-in
-user, page navigation and the top bar. No feedback text here (feedback_messages.py)."""
 import html
 import os
 
@@ -13,7 +11,7 @@ HOME_CHECKS = {"squat": "Depth, heels, trunk lean, hip path", "push_up": "Body l
                "lunge": "Front knee, back knee, chest", "deadlift": "Hip rise, trunk flexion, lockout",
                "shoulder": "Lockout, depth, arm symmetry"}
 COLOURS = {"good": "#C8F542", "advice": "#FFC23D", "warning": "#FF7A2F", "ok": "#C8F542", "muted": "#8A93A0",
-           "unchecked": "#8A93A0"}   # counted rep whose evaluation failed (logged)
+           "unchecked": "#8A93A0"}
 
 CSS = """
 <style>
@@ -116,13 +114,10 @@ def _store(path):
 
 
 def store():
-    """One database handle per database file (outputs/posevo.db on this device; POSEVO_DB in tests)."""
     return _store(os.environ.get("POSEVO_DB"))
 
 
 def current_user():
-    """The signed-in user, read again from the database on every run: a deactivated or deleted account
-    is signed out at once, and a role change takes effect immediately."""
     uid = st.session_state.get("user_id")
     if uid is None:
         return None
@@ -146,8 +141,6 @@ def go(page, **kw):
 
 
 def top_bar(user, active):
-    """Logo + navigation (UI_SPEC), the buttons grouped on the right. Users: Workout, My progress, Account.
-    Admins: Users, Settings (exercises, sensitivity, messages), Workout, Account."""
     if user.is_admin:
         items = [("admin_users", "Users"), ("admin_settings", "Settings"), ("home", "Workout"), ("account", "Account")]
     else:
@@ -165,8 +158,6 @@ def top_bar(user, active):
 
 
 def stat(col, key, value, extra="", small=False, delay=0.0, sub=""):
-    """A stat card; whole numbers count up from 0 (ui_motion.count_up, the real number stays in the text).
-    sub = one short line under the number (e.g. how the number is made up)."""
     shown = count_up(value, delay + 0.1) if isinstance(value, int) and not isinstance(value, bool) else esc(value)
     line = f'<div class="sub">{esc(sub)}</div>' if sub else ""
     col.markdown(f'<div class="pv-stat" style="animation-delay:{delay:.2f}s"><div class="k">{esc(key)}</div>'
@@ -175,8 +166,6 @@ def stat(col, key, value, extra="", small=False, delay=0.0, sub=""):
 
 
 def page_fade(page):
-    """Light fade-in when the PAGE changes, not on every rerun: the animation name contains the page name, so it
-    restarts only when the name changes (a rerun of the same page keeps the same name, nothing replays)."""
     name = "pv-in-" + "".join(c for c in page if c.isalnum() or c == "_")
     st.markdown(f'<style>[data-testid="stMainBlockContainer"]{{animation:{name} .2s ease-out backwards}}'
                 f'@keyframes {name}{{from{{opacity:0}}}}</style>', unsafe_allow_html=True)

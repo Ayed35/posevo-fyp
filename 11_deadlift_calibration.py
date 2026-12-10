@@ -1,22 +1,3 @@
-"""Step 11: deadlift thresholds from Grymyr & Lawal (2025), conventional style only, TRAIN originals
-(splits.json; `_flipped` copies are not used: a mirror image adds no new movement and would count
-the same lift twice). One rep per video (bottom -> standing -> bottom). Classes: conv_corr
-(correct), conv_ehe (early hip elevation), conv_oe (overextension at the top), conv_rb (rounded back;
-checked here as "excessive trunk flexion", decision 22: MediaPipe has no spine landmarks).
-Per error, the threshold separates conv_corr from that error class (best balanced accuracy);
-95% CI from 1000 bootstrap resamples of videos; the other classes show how specific each check is.
-Features (side view, measured frames only, OnlineAngleFilter = live, smooth_angles = offline):
-  ehe_lead  : max (knee progress - hip progress) on the way up; > 0 = knees straighten first
-  oe_back   : most backward trunk lean (signed, deg) within 0.5 s of the top; < 0 = leaning back
-  trunk_fwd_max : max forward trunk lean (deg) = excessive trunk flexion (class conv_rb)
-  rb_torso  : min shoulder-hip distance / straight-torso length (first proxy for rounding; failed,
-              kept in the AUC matrix only)
-Ordered rule (decision 22): early hip elevation is checked first; excessive trunk flexion is reported
-only if early hip elevation did not fire (both raise the trunk lean). Overextension is independent.
-Run:  python 11_deadlift_calibration.py
-Outputs: outputs/deadlift_rep_features.csv, outputs/deadlift_thresholds.csv/.json, outputs/deadlift_flag_matrix.csv,
-         outputs/deadlift_calibration.png
-"""
 import json
 
 import numpy as np
@@ -36,10 +17,10 @@ from signal_utils import check_angle, online_series, reference_lengths, smooth_a
 CFG = EXERCISES["deadlift"]
 KNEE, HIP = ("hip", "knee", "ankle"), ("shoulder", "hip", "knee")
 TOP_WINDOW_S = 0.5
-MIN_RANGE = 10   # a joint must move at least this much (deg) for the progress comparison
+MIN_RANGE = 10
 N_BOOT = 1000
 CLASSES = ["conv_corr", "conv_ehe", "conv_oe", "conv_rb"]
-ERRORS = {  # error -> (class, feature, fail_if, meaning)
+ERRORS = {
     "early_hip_elevation": ("conv_ehe", "ehe_lead", "above", "max (knee - hip progress) on the way up"),
     "overextension": ("conv_oe", "oe_back", "below", "most backward trunk lean near the top (deg)"),
     "excessive_trunk_flexion": ("conv_rb", "trunk_fwd_max", "above", "max forward trunk lean (deg)"),
@@ -48,7 +29,6 @@ FEATURES = ["ehe_lead", "oe_back", "rb_torso", "hip_min", "knee_min", "trunk_fwd
 
 
 def progress_lead(knee, hip, bottom, top):
-    """max(knee progress - hip progress) from the bottom to the top, progress 0 at the bottom, 1 at the top."""
     k, h = knee[bottom:top + 1], hip[bottom:top + 1]
     m = ~np.isnan(k) & ~np.isnan(h)
     if m.sum() < 5:
@@ -86,7 +66,7 @@ def video_features(path):
     for version in ("online", "offline"):
         filt = (lambda x: online_series(x, fps)) if version == "online" else \
                (lambda x: smooth_angles(x, fps, clip=None))
-        s = {k: np.where(np.isnan(v), np.nan, filt(v)) for k, v in raw.items()}   # measured frames only
+        s = {k: np.where(np.isnan(v), np.nan, filt(v)) for k, v in raw.items()}
         if not np.any(~np.isnan(s["hip"])):
             continue
         top = int(np.nanargmax(s["hip"]))
@@ -136,7 +116,6 @@ for e, r in thr.iterrows():
           f"CI [{r.ci_low:.3f}, {r.ci_high:.3f}] sep {r.separation:.2f} sens {r.sensitivity:.2f} "
           f"spec {r.specificity:.2f} bal {r.balanced_accuracy:.2f} dir_ok {r.direction_as_expected}")
 
-# ordered rule (decision 22): predicted label per video
 t = thr["threshold"]
 ehe = df["ehe_lead_online"] > t["early_hip_elevation"]
 oe = df["oe_back_online"] < t["overextension"]
@@ -153,7 +132,6 @@ print(confusion.to_string())
 print(f"  recall %: {recall}\n  precision %: {precision}\n  accuracy: {100 * np.mean(df['pred'] == df['class']):.1f}%")
 df.to_csv(OUTPUT_DIR / "deadlift_rep_features.csv", index=False)
 
-# how specific is each check: % of videos of every class flagged by each error's threshold
 matrix = pd.DataFrame({e: {c: 100 * np.mean((df.loc[df["class"] == c, f"{r.feature}_online"] > r.threshold)
                                             if r.fail_if == "above" else
                                             (df.loc[df["class"] == c, f"{r.feature}_online"] < r.threshold))

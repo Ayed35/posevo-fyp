@@ -1,11 +1,3 @@
-"""Step 3: visual check of the deepest angle minima. Are they real movement bottoms or tracking
-errors (privacy blur, background people)? For each video, the 3 lowest separate minima (>= 0.5 s
-apart, measured frames only) of the offline and of the live (online) signal are drawn on the video
-frame with the skeleton and angles.
-Run:  python 03_inspect_minima.py                    (squat, subject 001)
-      python 03_inspect_minima.py push_up 002        (exercise from exercise_config.py, subject)
-Outputs: outputs/minima_<exercise>_<subject>_<good|bad>.png
-"""
 import sys
 import cv2
 import numpy as np
@@ -24,7 +16,6 @@ BONES = [("shoulder", "hip"), ("hip", "knee"), ("knee", "ankle"), ("shoulder", "
 
 
 def lowest_minima(x, n, min_sep):
-    """Indices of the n lowest values of x that are at least min_sep frames apart."""
     picked = []
     for i in np.argsort(np.where(np.isnan(x), np.inf, x)):
         if np.isnan(x[i]) or len(picked) == n:

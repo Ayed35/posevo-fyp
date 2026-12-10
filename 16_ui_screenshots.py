@@ -1,17 +1,3 @@
-"""Screenshots of every POSEVO screen with Playwright (design/screens_v3/), plus UI checks:
-- offline: every request that does not go to localhost is blocked and listed (fonts must be local);
-- no Deploy button / developer menu (client.toolbarMode = "minimal");
-- Inter is the font of Streamlit's own widgets;
-- prefers-reduced-motion: no running animation;
-- no entrance animation is replayed by a rerun of the same page (no blinking);
-- no button label is cut off (text wider than the button);
-- an exercise card opens the workout when the card itself (not only its button) is clicked.
-Needs a running app on a TEST database (never outputs/posevo.db), e.g.
-  POSEVO_DB=/tmp/shots.db streamlit run app.py --server.port 8502
-and, for the summary screen (it needs a finished set, so it cannot be reached without a camera), a preview
-script that calls ui_workout.page_summary with sample numbers on port 8503.
-Usage: python 16_ui_screenshots.py <user> <user password> <admin> <admin password>
-Dev tool only: pip install playwright && python -m playwright install chromium"""
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -20,7 +6,7 @@ from playwright.sync_api import sync_playwright
 
 OUT = Path(__file__).resolve().parent / "design" / "screens_v3"
 APP, SUMMARY = "http://localhost:8502", "http://localhost:8503"
-SETTLE_MS = 2600          # entrance animations are done after ~1.5 s
+SETTLE_MS = 2600
 
 
 def offline_guard(page, blocked):
@@ -57,7 +43,6 @@ def nav(page, label, text):
 
 
 def cut_labels(page):
-    """Visible buttons whose label is wider than the button (shown with an ellipsis)."""
     return page.evaluate("""() => [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null)
         .filter(b => [...b.querySelectorAll('p, span, div')].some(e => e.scrollWidth > e.clientWidth + 1))
         .map(b => b.innerText.trim())""")
@@ -88,7 +73,6 @@ def main(user, user_pw, admin, admin_pw):
         print("fonts loaded:", page.evaluate(
             "async () => { await document.fonts.ready; return [...document.fonts].filter(f => f.status === 'loaded')"
             ".map(f => f.family + ' ' + f.weight) }"))
-        # rerun of the same page (wrong password): the hero must not replay its entrance
         hero = page.locator(".pv-hero .w").first
         hero.evaluate("el => el.dataset.mark = '1'")
         sign_in(page, user, "wrong-password-1")
@@ -107,7 +91,7 @@ def main(user, user_pw, admin, admin_pw):
         page.wait_for_timeout(500)
         shot(page, "03_choose_exercise_hover")
 
-        page.locator(".st-key-excard-squat .pv-tag").click(force=True)      # the card, not the button
+        page.locator(".st-key-excard-squat .pv-tag").click(force=True)
         wait_text(page, "Set up your camera")
         shot(page, "04_workout_no_camera")
         page.get_by_role("button", name="← Back to exercises").click()
@@ -143,7 +127,6 @@ def main(user, user_pw, admin, admin_pw):
         print("summary count-up final values:", page.evaluate(
             "() => [...document.querySelectorAll('.pv-cnt')].map(e => getComputedStyle(e).getPropertyValue('--n'))"))
 
-        # reduced motion: nothing may move
         rm = browser.new_context(viewport={"width": 1440, "height": 1250}, reduced_motion="reduce")
         rp = rm.new_page()
         offline_guard(rp, blocked)

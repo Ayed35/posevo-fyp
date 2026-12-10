@@ -1,14 +1,13 @@
-# Local only (decisions 1, 31): no usage statistics, served on this machine only.
 [browser]
 gatherUsageStats = false
 
 [server]
 address = "localhost"
-enableStaticServing = true      # fonts and favicon from static/ (works offline)
+enableStaticServing = true
 headless = false
 
 [client]
-toolbarMode = "minimal"         # no Deploy button, no developer menu
+toolbarMode = "minimal"
 
 [theme]
 base = "dark"
@@ -16,7 +15,7 @@ primaryColor = "#C8F542"
 backgroundColor = "#0B0D10"
 secondaryBackgroundColor = "#14171C"
 textColor = "#F2F4F7"
-font = "Inter, sans-serif"       # every Streamlit widget uses Inter (local file, not Google Fonts)
+font = "Inter, sans-serif"
 headingFont = "Barlow Condensed, Inter, sans-serif"
 
 [[theme.fontFaces]]

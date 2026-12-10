@@ -1,10 +1,3 @@
-"""Step 1 sanity check: knee angle over time for one correct and one incorrect squat (side view),
-raw signal vs cleaned signal (visibility + geometric + range checks, gap filling, smoothing).
-Mendeley squat videos are used for robustness testing only (CLAUDE.md decision 10).
-Run:  python 01_squat_knee_angle.py            (default subject 001)
-      python 01_squat_knee_angle.py 007        (another subject)
-Outputs: outputs/squat_knee_<subject>.csv and .png
-"""
 import sys
 import numpy as np
 import pandas as pd
@@ -21,7 +14,6 @@ CFG = EXERCISES["squat"]
 
 
 def jitter(x):
-    """Mean absolute frame-to-frame change in degrees (lower = less noisy)."""
     d = np.abs(np.diff(x))
     return float(np.nanmean(d)) if np.any(~np.isnan(d)) else float("nan")
 
@@ -36,14 +28,13 @@ for quality in ("good", "bad"):
     side = best_side(frames, CFG["joints"])
     raw, valid, reasons = angle_series(frames, side, CFG["joints"], CFG["lowest"], CFG["bone_tol"])
     smooth = smooth_angles(valid, fps)
-    online = online_series(valid, fps)  # what the live app would see (past frames only)
+    online = online_series(valid, fps)
     parts.append(pd.DataFrame({
         "quality": quality, "frame": np.arange(len(frames)), "time_s": np.arange(len(frames)) / fps,
         "knee_angle_raw": raw, "knee_angle_valid": valid, "knee_angle_smooth": smooth,
         "knee_angle_online": online, "interpolated": np.isnan(valid) & ~np.isnan(smooth),
         "reason": reasons,
     }))
-    # min/max of the filtered signals are taken on measured frames only (decision 7)
     for stage, x, x_minmax in (("raw (detected)", raw, raw), ("valid (all checks)", valid, valid),
                                ("smoothed (offline)", smooth, measured_only(smooth, valid)),
                                ("online filter (live)", online, measured_only(online, valid))):

@@ -1,10 +1,3 @@
-"""Step 9: visual check of GOOD push-up videos that the thresholds flag often (08_push_up_calibration.py).
-For each video, the 3 reps with the worst value of the suspect error; the frame where that value was
-reached is drawn with the skeleton (shoulder-elbow-wrist, shoulder-hip-knee-ankle) and the
-shoulder-ankle line (dashed) that sagging/piking is measured against.
-Run:  python 09_push_up_suspects.py
-Outputs: outputs/pushup_suspect_good_{004_sag,005_pike,022_depth}.png
-"""
 import cv2
 import matplotlib
 matplotlib.use("Agg")
@@ -13,8 +6,8 @@ import matplotlib.pyplot as plt
 from config import MENDELEY_DIR, OUTPUT_DIR
 from push_up import analyse_video
 
-THRESHOLDS = {"hip_bend_min": -12.4, "hip_bend_max": 13.1, "depth_min": 0.637}  # 08, not final
-SUSPECTS = [  # (subject, error name, rep feature, worst = smallest or largest)
+THRESHOLDS = {"hip_bend_min": -12.4, "hip_bend_max": 13.1, "depth_min": 0.637}
+SUSPECTS = [
     ("004", "sag", "hip_bend_min", "smallest"),
     ("005", "pike", "hip_bend_max", "largest"),
     ("022", "depth", "depth_min", "largest"),

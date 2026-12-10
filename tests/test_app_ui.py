@@ -1,5 +1,3 @@
-"""Screen-level checks with Streamlit's AppTest (no camera): sign in, role routing, forced password change.
-The database is a temporary file (POSEVO_DB), never outputs/posevo.db.  Run:  pytest -v"""
 import os
 import sys
 from pathlib import Path
@@ -77,7 +75,7 @@ def test_reset_password_forces_change_at_next_sign_in(app):
     assert "New password" in text(at)
     at.session_state.page = "home"
     at.run()
-    assert "Pick your exercise" not in text(at)          # nothing else opens before the change
+    assert "Pick your exercise" not in text(at)
 
 
 def test_progress_and_account_pages_render(app):
@@ -91,7 +89,7 @@ def test_progress_and_account_pages_render(app):
         at.run()
         assert not at.exception and expected in text(at)
         if page == "progress":
-            assert "Go lower" in text(at)      # main correction of the saved set
+            assert "Go lower" in text(at)
 
 
 def test_admin_reset_button_shows_one_time_password_once(app):
@@ -104,5 +102,5 @@ def test_admin_reset_button_shows_one_time_password_once(app):
     assert msg and "One-time password for @ayed" in msg[0]
     temp = msg[0].split("**")[1]
     assert s.authenticate("ayed", temp)[0].must_change
-    at.run()                                                  # next run: not shown again
+    at.run()
     assert not any("One-time password" in m.value for m in at.success)

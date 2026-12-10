@@ -1,18 +1,3 @@
-"""Step 14: domain shift between the ALEX calibration (16 frames per rep) and the live video (~60-90 frames
-per rep). Replays Mendeley squat SIDE videos (train subjects, quality cut-off passed; robustness set,
-decision 10; test subjects untouched) through live_engine twice:
-  dense  = first live version: rep values from EVERY frame (+ running checks during the rep)
-  sparse = fix: each rep resampled to 16 evenly spaced frames and passed through the SAME function as the
-           calibration (rep_features.squat_rep_features)
-and reports, per check, the % of counted reps flagged, and per rep: no cue / tips only (advice) / a
-correction (warning); clean = no correction (decision 35).
-Thresholds: 'previous' (balanced accuracy / conservative CI end, decisions 14, 24) or 'final' (decision 34:
-specificity first, threshold lets through 90% of trainer-passed ALEX train reps). Landmarks include heel/toe (pose_utils feet=True).
-Also per rep: the facing direction and how lateral the view is (shoulder-to-shoulder / torso length), to
-see whether "hips backwards" depends on the camera angle or on the direction the person faces.
-Run:  python 14_squat_live_alerts.py
-Outputs: outputs/squat_live_alerts.csv (per video and mode), outputs/squat_live_alerts_summary.csv,
-         outputs/squat_live_rep_features.csv (sparse, per rep)"""
 import json
 import math
 
@@ -29,7 +14,6 @@ RUNS = [("dense", "previous"), ("sparse", "previous"), ("sparse", "final")]
 
 
 def thresholds(version):
-    """'final' = outputs/squat_thresholds.json as the app uses it; 'previous' = the *_previous values."""
     if version == "final":
         return load_thresholds("squat")
     crit = json.loads((OUTPUT_DIR / "squat_thresholds.json").read_text())["criteria"]
@@ -37,7 +21,6 @@ def thresholds(version):
 
 
 def lateral_ratio(frames, side):
-    """Median shoulder-to-shoulder distance / torso length: ~0 = truly lateral view, larger = turned."""
     r = [math.dist(f["l_shoulder"][:2], f["r_shoulder"][:2]) / max(math.dist(f[f"{side}_shoulder"][:2],
                                                                               f[f"{side}_hip"][:2]), 1e-6)
          for f in frames if f is not None]
@@ -58,7 +41,7 @@ for v in videos.itertuples():
         rec = {"file": v.file, "quality": v.quality, "mode": mode, "thresholds": version, "reps": n}
         for c in CRITERIA:
             rec[c] = 100 * np.mean([c in f for f in eng.rep_failed]) if n else np.nan
-        q = eng.rep_quality      # decision 35: clean = no correction; tips (advice) do not break it
+        q = eng.rep_quality
         rec["no_cue"] = 100 * np.mean([x == "good" for x in q]) if n else np.nan
         rec["tips_only"] = 100 * np.mean([x == "advice" for x in q]) if n else np.nan
         rec["correction"] = 100 * np.mean([x == "warning" for x in q]) if n else np.nan
@@ -67,7 +50,7 @@ for v in videos.itertuples():
         if (mode, version) == ("sparse", "final"):
             side, face = eng.an.refs["side"], eng.an.refs["face"]
             ratio = lateral_ratio(frames, side)
-            for k, rep in enumerate(eng.counter.reps):    # features of every counted rep, recomputed
+            for k, rep in enumerate(eng.counter.reps):
                 seg = eng.counter.reps[k - 1].end if k else 0
                 f = eng.an.rep_features(eng.get, rep, seg) or {}
                 rep_rows.append({"file": v.file, "quality": v.quality, "rep": k, "side": side, "face": face,
@@ -79,7 +62,6 @@ df = pd.DataFrame(rows)
 df.to_csv(OUTPUT_DIR / "squat_live_alerts.csv", index=False)
 pd.DataFrame(rep_rows).to_csv(OUTPUT_DIR / "squat_live_rep_features.csv", index=False)
 
-# summary: % of ALL counted reps flagged per check (reps pooled over videos), per quality and mode
 summary = []
 for (quality, mode, version), d in df.groupby(["quality", "mode", "thresholds"], sort=False):
     w = d["reps"]

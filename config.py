@@ -1,4 +1,3 @@
-"""Shared paths for the FYP project. Change DATASET_DIR here if the dataset moves."""
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent

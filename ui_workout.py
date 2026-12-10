@@ -1,7 +1,3 @@
-"""Workout screens (UI_SPEC 2-5): choose exercise -> camera setup + body check -> live workout -> set summary.
-The camera stream goes from the browser to this Python process over localhost only (no STUN/TURN server,
-decision 31); frames are processed in memory and never saved. The set's numbers are saved to the local
-database when the set ends (decision 29)."""
 import uuid
 from datetime import datetime, timedelta
 
@@ -18,7 +14,7 @@ from ui_motion import camera_placeholder, count_up, donut, figure
 
 @st.cache_resource(show_spinner="Preparing voice cues (first start only)...")
 def audio_player():
-    render_all()          # every message to a local WAV clip, once (decision 32)
+    render_all()
     return AudioPlayer()
 
 
@@ -26,8 +22,6 @@ def enabled_exercises():
     settings = store().exercise_settings()
     return [ex for ex in EXERCISE_ORDER if settings.get(ex, {}).get("enabled", True)]
 
-
-# ---------------------------------------------------------------- choose exercise
 
 def page_home(user):
     sets = store().sets(user, user.id)
@@ -46,7 +40,6 @@ def page_home(user):
     cols = st.columns(len(exercises))
     for i, (col, ex) in enumerate(zip(cols, exercises)):
         view = "Front view" if EXERCISES[ex]["view"] == "front" else "Side view"
-        # the card is a keyed container holding the Start button; CSS stretches the button over the whole card
         with col, st.container(key=f"excard-{ex}"):
             st.markdown(f'<div class="pv-ex">{figure(ex, delay=-0.7 * i)}'
                         f'<div class="name">{esc(fm.EXERCISE_NAMES[ex])}</div>'
@@ -60,10 +53,7 @@ def page_home(user):
                 'to place your laptop.</div>', unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------- setup and live workout
-
 def rows(items):
-    """[(label, icon, state word, colour)] -> HTML rows (status is never colour only)."""
     return "".join(f'<div class="pv-row"><span>{esc(l)}</span><b style="color:{c}">{i} {esc(s)}</b></div>'
                    for l, i, s, c in items)
 
@@ -104,12 +94,10 @@ def live_panel(ex, snap, proc):
         s = state.get(crit, "ok")
         items.append((label, "✓", "Good", COLOURS["ok"]) if s == "ok" else
                      (label, "!", fm.CORRECTIONS[ex][crit][0], COLOURS[s]))
-    # panels refreshed every 0.4 s: no entrance animation ("still"), so nothing blinks when a value changes
     st.markdown(f'<div class="pv-card still"><h4>Form checks</h4>{rows(items)}</div>', unsafe_allow_html=True)
     quality = snap.get("rep_quality", [])
     reps = quality[-12:]
     first = len(quality) - len(reps)
-    # only the newest chip pops; this HTML changes only when a rep is added, so the pop is not replayed
     chips = "".join(f'<div class="pv-chip{" new" if k == len(reps) - 1 else ""}" style="background:{COLOURS[q]}">'
                     f'{first + k + 1}</div>' for k, q in enumerate(reps)) or '<div class="pv-muted">No reps yet</div>'
     legend = (f'<div class="pv-legend"><span style="color:{COLOURS["good"]}">■ Clean</span>'
@@ -138,7 +126,7 @@ def side_panel(ctx, ex, user):
         if st.button("End set", type="primary", key="end-set"):
             summary = proc.finish()
             if summary is not None:
-                store().save_set(user, summary)      # numbers only (decision 29)
+                store().save_set(user, summary)
             st.session_state.summary = summary
             st.session_state.page = "summary"
             st.rerun(scope="app")
@@ -151,7 +139,7 @@ def page_workout(user):
     if ex not in enabled_exercises():
         go("home")
     player = audio_player()
-    sensitivity = store().exercise_settings()[ex]["sensitivity"]     # admin setting (decision 30)
+    sensitivity = store().exercise_settings()[ex]["sensitivity"]
     muted = not user.voice_on
     if st.button("← Back to exercises", key="back"):
         go("home")
@@ -161,7 +149,7 @@ def page_workout(user):
 
     def factory():
         proc = PosevoProcessor(ex, sensitivity, player)
-        proc.muted = muted                       # account setting: voice cues on/off
+        proc.muted = muted
         return proc
 
     cam_key = f"cam_on_{st.session_state.set_id}"
@@ -179,15 +167,14 @@ def page_workout(user):
             media_stream_constraints=MEDIA_CONSTRAINTS,
             video_processor_factory=factory,
             async_processing=True,
-            desired_playing_state=cam_on,    # our Start/Stop buttons below; this hides the component's own buttons
+            desired_playing_state=cam_on,
             video_html_attrs={"style": {"width": "100%", "aspectRatio": "16 / 9", "borderRadius": "20px",
                                         "border": "1px solid #22262E", "background": "#0E1116"},
                               "autoPlay": True, "muted": True, "playsInline": True},
             )
-            # one element always follows the component (never inserted before it, so it is not re-mounted)
             if cam_on:
                 st.markdown("", unsafe_allow_html=True)
-            else:   # camera off: 16:9 placeholder; CSS hides the component's small empty box (ui_common)
+            else:
                 st.markdown(camera_placeholder(ex, view, fm.CAMERA_PLACEMENT[ex][0]), unsafe_allow_html=True)
         with st.container(horizontal=True, gap="small", vertical_alignment="center"):
             if not cam_on and st.button("Start camera", key="cam-start", type="primary", icon=":material/videocam:"):
@@ -202,8 +189,6 @@ def page_workout(user):
         side_panel(ctx, ex, user)
 
 
-# ---------------------------------------------------------------- set summary
-
 def page_summary(user):
     s = st.session_state.get("summary")
     ex = st.session_state.get("exercise")
@@ -213,18 +198,18 @@ def page_summary(user):
         if st.button("Choose exercise", type="primary"):
             go("home")
         return
-    reps, clean = s["reps"], s["clean_reps"]          # clean = no correction; tips do not break it (decision 35)
+    reps, clean = s["reps"], s["clean_reps"]
     tips = s.get("tip_reps", 0)
     pct = f" / {round(100 * clean / reps)}%" if reps else ""
     dur = int(round(s["duration_s"]))
     st.markdown(f'<div class="pv-muted">Set complete · {esc(fm.EXERCISE_NAMES[ex])}</div>'
                 f'<div class="pv-title">Nice work, {esc(user.display_name)}</div>', unsafe_allow_html=True)
-    perfect = clean - tips                            # clean = perfect (no cue) + with tips
+    perfect = clean - tips
     corrected = s.get("correction_reps", reps - clean)
     cards = [("Reps", reps, "", "counted"), ("Clean reps", clean, pct, f"{perfect} perfect + {tips} with tips"),
              ("With corrections", corrected, "", "need a fix"), ("Duration", f"{dur // 60}:{dur % 60:02d}", "", "min:s"),
              ("Incomplete", s["incomplete"], "", "not counted")]
-    if s.get("unchecked_reps"):      # counted, but the form check failed (error logged)
+    if s.get("unchecked_reps"):
         cards.append(("Not checked", s["unchecked_reps"], "", "check failed"))
     for i, (col, (k, v, extra, sub)) in enumerate(zip(st.columns(len(cards)), cards)):
         stat(col, k, v, extra, delay=i * 0.04, sub=sub)
@@ -233,13 +218,13 @@ def page_summary(user):
     corr = s["corrections"]
     total = max(sum(corr.values()), 1)
     bars = ""
-    for crit, n in sorted(((c, n) for c, n in corr.items() if n > 0), key=lambda kv: -kv[1]):   # 0x cues hidden
+    for crit, n in sorted(((c, n) for c, n in corr.items() if n > 0), key=lambda kv: -kv[1]):
         text, sev = fm.CORRECTIONS[ex][crit]
         bars += (f'<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between">'
                  f'<span>{esc(text)}</span><span><span class="pv-sev" style="color:{COLOURS[sev]}">'
                  f'{esc(fm.SEVERITY_LABELS[sev])}</span><b>{n}×</b></span></div><div class="pv-bar"><div style="width:{100 * n / total:.0f}%;'
                  f'background:{COLOURS[sev]}"></div></div></div>')
-    bars = bars or '<div class="pv-muted">—</div>'      # no cue in this set
+    bars = bars or '<div class="pv-muted">—</div>'
     top = max(corr, key=corr.get) if corr and max(corr.values()) > 0 else None
     tip = fm.TIPS[ex][top] if top else fm.CLEAN_SET_TIP
     c1, c2 = st.columns([1.4, 1], gap="large")
@@ -257,7 +242,7 @@ def page_summary(user):
     with st.container(horizontal=True, gap="small"):
         if st.button("Another set", type="primary"):
             new = uuid.uuid4().hex[:8]
-            go("workout", set_id=new, **{f"cam_on_{new}": True})    # same exercise, camera straight back on
+            go("workout", set_id=new, **{f"cam_on_{new}": True})
         if st.button("Choose exercise"):
             go("home")
         if not user.is_admin and st.button("View progress"):

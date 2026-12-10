@@ -1,10 +1,3 @@
-"""Replays a recorded video through the SAME per-frame path as the live app (camera.PosevoProcessor.recv:
-mirror -> LivePose -> LiveEngine -> overlay), at a fixed frame rate, without a webcam or a browser.
-Used to reproduce live bugs (REPORT_NOTES 2026-11-24: counter stopped after 2 squats).
-The clock seen by the processor and by LivePose is simulated (1/fps per frame), so the engine runs at
-the video's rate even though the replay runs as fast as the machine allows. Nothing is saved.
-
-Usage: python 15_live_video_replay.py <exercise> <video.mp4> [<video.mp4> ...] [--fps 30] [--skip-check]"""
 import argparse
 import traceback
 
@@ -28,7 +21,6 @@ class FakeClock:
 
 
 def _offline_frames(path):
-    """Landmarks of the whole video, mirrored as in recv(), for the offline references."""
     pose, frames = live_pose.LivePose(), []
     cap = cv2.VideoCapture(str(path))
     while True:
@@ -43,9 +35,6 @@ def _offline_frames(path):
 
 
 def replay_video(exercise, path, fps=30.0, verbose=True, skip_check=False):
-    """Returns dict(count, frames, live_frames, error, eval_errors, counts).
-    skip_check: references from the whole video (as live_engine.replay) instead of the body check, for
-    datasets where the whole body is never in the frame (Mendeley); every frame still goes through recv()."""
     clock = FakeClock(fps)
     real = camera.time.monotonic, live_pose.time.monotonic
     camera.time.monotonic = live_pose.time.monotonic = clock.monotonic
@@ -55,7 +44,6 @@ def replay_video(exercise, path, fps=30.0, verbose=True, skip_check=False):
         cap0 = cv2.VideoCapture(str(path))
         height = cap0.get(cv2.CAP_PROP_FRAME_HEIGHT)
         cap0.release()
-        # recv() passes the frame size, so the engine scales landmarks to REF_HEIGHT: same for the references
         proc.engine.use_offline_references(_offline_frames(path), height=height)
         proc.started_at = clock.monotonic()
     cap = cv2.VideoCapture(str(path))
@@ -68,7 +56,7 @@ def replay_video(exercise, path, fps=30.0, verbose=True, skip_check=False):
                 break
             clock.tick()
             if proc.snapshot["phase"] == "ready":
-                proc.start_requested = True          # the user presses "Start workout" at once
+                proc.start_requested = True
             try:
                 proc.recv(av.VideoFrame.from_ndarray(img, format="bgr24"))
             except Exception:

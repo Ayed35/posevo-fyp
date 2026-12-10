@@ -1,13 +1,8 @@
-"""Every text the user sees or hears, in one place (CLAUDE.md decision 15: English only, IR 1.5.2).
-Short and clear: each correction is also spoken by the audio feedback, so keep it to a few words.
-Keys of CORRECTIONS match the criterion names used in calibration (e.g. 06_squat_calibration.py).
-Severity: 'advice' = technique/depth tip, 'warning' = posture that may load the body badly."""
-
 CORRECTIONS = {
     "squat": {
-        "hips_below_knees": ("Go lower", "advice"),  # depth advice, not a safety warning (decision 14)
+        "hips_below_knees": ("Go lower", "advice"),
         "hips_backwards": ("Push your hips back", "warning"),
-        "forward_trunk_lean": ("Chest up, less forward lean", "advice"),  # mild cue (decision 14)
+        "forward_trunk_lean": ("Chest up, less forward lean", "advice"),
         "feet_flat": ("Keep your heels down", "warning"),
         "hips_knees_together": ("Bend hips and knees together", "advice"),
     },
@@ -15,34 +10,29 @@ CORRECTIONS = {
         "sagging": ("Hips up, keep your body straight", "warning"),
         "piking": ("Lower your hips", "advice"),
         "not_deep_enough": ("Go lower", "advice"),
-        # also said when the arms move but never straighten, so no rep is counted (decision 17)
         "incomplete_lockout": ("Straighten your arms", "advice"),
     },
-    "shoulder": {  # final thresholds: 12_shoulder_calibration.py (decisions 23, 24)
+    "shoulder": {
         "incomplete_lockout": ("Press all the way up", "advice"),
-        "not_low_enough": ("Lower to shoulder level", "advice"),  # mild cue, conservative threshold (decision 24)
-        "asymmetry": ("Keep both arms level", "advice"),  # mild cue, conservative threshold (decision 24)
+        "not_low_enough": ("Lower to shoulder level", "advice"),
+        "asymmetry": ("Keep both arms level", "advice"),
     },
-    "deadlift": {  # ordered: excessive_trunk_flexion only if early_hip_elevation did not fire (decision 22)
+    "deadlift": {
         "early_hip_elevation": ("Hips and chest rise together", "warning"),
         "overextension": ("Don't lean back at the top", "warning"),
         "excessive_trunk_flexion": ("Keep your chest up, back flat", "warning"),
     },
-    "lunge": {  # failed ALEX reps go TOO DEEP (REPORT_NOTES 2026-11-08); wording by Ayed (decision 21)
-        "back_knee_low": ("Back knee off the floor", "advice"),  # mild cue, conservative threshold (decision 24)
+    "lunge": {
+        "back_knee_low": ("Back knee off the floor", "advice"),
         "front_knee_90": ("Don't sink too low", "advice"),
-        "straight_back": ("Chest up", "advice"),  # mild cue, conservative threshold
+        "straight_back": ("Chest up", "advice"),
     },
 }
 
-# Counter events for movement that is NOT counted (rep_counter.py, decision 17): which correction
-# to say. incomplete_top = did not get back to the start position; incomplete_bottom = did not
-# finish the effort phase. None = no message for that exercise (yet).
 INCOMPLETE = {
     "squat": {"incomplete_top": None, "incomplete_bottom": ("squat", "hips_below_knees")},
     "push_up": {"incomplete_top": ("push_up", "incomplete_lockout"), "incomplete_bottom": ("push_up", "not_deep_enough")},
     "lunge": {"incomplete_top": None, "incomplete_bottom": None},
-    # shoulder: incomplete_top = dumbbells not brought back down to the shoulders (024 bad)
     "shoulder": {"incomplete_top": ("shoulder", "not_low_enough"), "incomplete_bottom": ("shoulder", "incomplete_lockout")},
     "deadlift": {"incomplete_top": None, "incomplete_bottom": None},
 }
@@ -61,10 +51,8 @@ SETUP = {
     "countdown": "Hold still, starting now",
 }
 
-# Auto start (6 Dec 2026): after the body check, a 3-2-1 countdown on the video and in the voice, then "Go"
 COUNTDOWN = {3: "3", 2: "2", 1: "1", "go": "Go"}
 
-# Body check items on the setup screen (decision 9), in display order
 BODY_CHECKS = {
     "in_frame": "Whole body in frame",
     "one_person": "One person only",
@@ -74,7 +62,6 @@ BODY_CHECKS = {
     "measuring": "Measuring proportions",
 }
 
-# Camera placement steps per exercise (decision 2: side view, shoulder press = front view)
 CAMERA_PLACEMENT = {
     "squat": ["Stand side-on to the camera.", "Laptop about 2-3 m away, camera at hip height.",
               "Head to feet in view, nobody else behind you."],
@@ -91,7 +78,6 @@ CAMERA_PLACEMENT = {
 EXERCISE_NAMES = {"squat": "Squat", "push_up": "Push-up", "lunge": "Lunge", "deadlift": "Deadlift",
                   "shoulder": "Shoulder press"}
 
-# Short names of the form checks for the side panel and the summary
 CHECK_LABELS = {
     "squat": {"hips_below_knees": "Depth", "hips_backwards": "Hips back", "forward_trunk_lean": "Trunk lean",
               "feet_flat": "Heels down", "hips_knees_together": "Hips and knees together"},
@@ -103,18 +89,15 @@ CHECK_LABELS = {
     "shoulder": {"incomplete_lockout": "Full lockout", "not_low_enough": "Depth", "asymmetry": "Arms level"},
 }
 
-# Label of the joint angle drawn on the camera frame
 JOINT_LABELS = {"knee": "Knee", "elbow": "Elbow", "hip": "Hip"}
 
 SEVERITY_LABELS = {"warning": "Correction", "advice": "Advice", "good": "Clean"}
 STATUS_LABELS = {"ok": "Good", "waiting": "Waiting"}
 
 def correction(exercise, criterion):
-    """Text of the correction for one failed criterion."""
     return CORRECTIONS[exercise][criterion][0]
 
 
-# "Next set tip" on the summary screen, for the most frequent correction of the set
 TIPS = {
     "squat": {
         "hips_below_knees": "Sit back as if onto a low chair until your hips pass your knees, then drive up through your heels.",
@@ -148,15 +131,12 @@ TIPS = {
 CLEAN_SET_TIP = "Clean set. Keep the same form, or add a few reps next time."
 
 
-# Admin edits (decision 30). The texts above are the defaults; db.Store keeps only the admin's edited
-# texts and applies them here at start-up and after each edit. Severity never changes.
 import copy  # noqa: E402
 
 DEFAULT_CORRECTIONS = copy.deepcopy(CORRECTIONS)
 
 
 def set_overrides(overrides):
-    """overrides: {(exercise, criterion): text}. CORRECTIONS is updated in place (the live engine reads it)."""
     for ex, items in DEFAULT_CORRECTIONS.items():
         for crit, (text, severity) in items.items():
             CORRECTIONS[ex][crit] = (overrides.get((ex, crit), text), severity)

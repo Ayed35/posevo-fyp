@@ -1,4 +1,3 @@
-"""Unit tests for calibration helpers and squat features.  Run:  pytest -v"""
 import sys
 from pathlib import Path
 
@@ -27,7 +26,6 @@ def test_replay_reads_only_measured_samples():
 
 
 def test_replay_online_lags_at_the_bottom():
-    # the causal filter cannot reach a sharp minimum: live minimum >= true minimum
     x = [170, 150, 120, 90, 120, 150, 170]
     offline, online = replay(x, dt=0.15)
     assert np.nanmin(online) > 90
@@ -53,7 +51,6 @@ def test_hip_depth_positive_when_hip_below_knee():
 
 
 def test_hip_back_positive_when_hip_behind_ankle():
-    # facing right (+1): hip at x=0 is behind the ankle at x=40
     assert hip_back(_f(l_hip=(0, 100), l_ankle=(40, 200)), "l", 40, 1) == pytest.approx(1.0)
 
 

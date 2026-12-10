@@ -1,13 +1,3 @@
-"""Step 7: repetition counter on continuous Mendeley videos (train subjects) vs manual counts.
-Pipeline per frame, as in the live app: counter signal -> OnlineAngleFilter -> RepCounter.
-Squat signal: knee angle after check_angle (visibility, bone length vs the video median, vertical
-order, range). Shoulder press (front view): 180 - mean elbow angle of both arms (shoulder_press.py).
-Push-up signal: shoulder height above the wrist / straight-arm length
-(features.shoulder_height), because the elbow angle loses the bottoms (first run, see REPORT_NOTES). Ground truth: data/manual_rep_counts.csv
-(full top-bottom-top cycles only; videos without a count are reported but not scored).
-Run:  python 07_rep_counter_test.py
-Outputs: outputs/rep_count_results.csv, outputs/rep_count_sweep.csv, outputs/rep_count_signals.png
-"""
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -27,13 +17,12 @@ Y_RANGE = {"angle": (40, 185), "shoulder_height": (0.2, 1.3), "elbow_flexion": (
 
 
 def signal_and_gate(t, cfg):
-    """(fps, filtered counter signal, pose gate) for one video, as in the live app."""
     path = MENDELEY_DIR / t.exercise / t.quality / cfg["view"] / t.file
-    if t.exercise == "shoulder":  # both arms by image x (decision 12)
+    if t.exercise == "shoulder":
         fps, sig = shoulder_press.counter_signal(path)
         return fps, sig, None
     fps, frames = load_landmarks(path)
-    return fps, counter_signal(frames, fps, cfg), pose_gate(frames, cfg)  # push-up gate: plank (decision 19)
+    return fps, counter_signal(frames, fps, cfg), pose_gate(frames, cfg)
 
 
 truth = pd.read_csv(PROJECT_DIR / "data" / "manual_rep_counts.csv")
@@ -72,7 +61,6 @@ summary.to_csv(OUTPUT_DIR / "rep_count_sweep.csv")
 print("\nThreshold sweep (videos with a manual count)")
 print(summary.to_string())
 
-# Figure: filtered angle per video, thresholds, counted reps (bottom markers)
 INK, MUTED, LINE, MARK = "#2b2b2b", "#6b6b6b", "#2a78d6", "#eb6834"
 fig, axes = plt.subplots(len(truth) // 2, 2, figsize=(14, 2.1 * len(truth) // 2), sharey=False)
 for ax, t, r in zip(axes.T.flat, truth.itertuples(), rows):

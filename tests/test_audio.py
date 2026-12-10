@@ -1,5 +1,3 @@
-"""Audio rules of decision 32: one thread, no overlap, latest cue wins, no repeat within REPEAT_S;
-every message has a readable clip name.  Run:  pytest -v"""
 import sys
 import threading
 import time
@@ -46,7 +44,7 @@ def test_latest_cue_wins_and_no_overlap():
     p = AudioPlayer(play_fn=slow)
     p.say("first")
     wait_until(lambda: played)
-    for t in ("a", "b", "latest"):        # queued while 'first' is still playing
+    for t in ("a", "b", "latest"):
         p.say(t)
     wait_until(lambda: len(played) == 2, 1.5)
     assert played == ["first", "latest"] and not overlap
@@ -65,7 +63,7 @@ def test_every_correction_is_a_clip_and_names_change_with_the_text():
     texts = all_messages()
     for items in fm.CORRECTIONS.values():
         assert all(t in texts for t, _ in items.values())
-    assert clip_path("Go lower") != clip_path("Go lower!")      # admin edit -> new clip
+    assert clip_path("Go lower") != clip_path("Go lower!")
     assert clip_path("Go lower") == clip_path("Go lower")
 
 

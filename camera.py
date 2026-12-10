@@ -1,9 +1,3 @@
-"""Per-frame processing of the webcam stream (decision 31), used by app.py through streamlit-webrtc.
-Each frame: mirror -> PoseLandmarker (VIDEO mode) -> LiveEngine (body check / live analysis) ->
-audio cue for new corrections -> skeleton + HUD drawn with OpenCV/PIL -> frame returned to the browser.
-No frame is stored anywhere: the image only lives in memory for the duration of recv().
-The Streamlit script reads `snapshot` (a dict replaced atomically every frame) and sets the control
-flags (start_requested, paused, muted, end_requested); the engine itself is only touched here."""
 import threading
 import time
 from collections import deque
@@ -19,15 +13,11 @@ from live_pose import LivePose
 from overlay import draw_hud, draw_skeleton
 from perf_log import append_diag, append_perf, perf_row
 
-BANNER_S = 2.5     # a feedback banner stays this long
-PULSE_S = 0.35     # rep counter "pop" after a counted rep (drawing only)
-FLASH_S = 0.5      # lime frame border after a clean rep (drawing only)
-GO_S = 0.8         # "GO" stays on the video this long after the countdown (drawing only)
-RTC_CONFIGURATION = {"iceServers": []}   # localhost only, no external STUN/TURN server (decision 31)
-# One requested camera resolution (ideal = never fails on a camera that cannot do it). This fixes the CAPTURE
-# only: the browser's WebRTC encoder still chooses the size it sends (a 1280x720 source arrived as 640x360 in
-# Chromium) and may change it during a set (finding 6). The engine does not depend on it: live_engine scales
-# every frame's landmarks to a fixed height (REF_HEIGHT) before the bone-length check.
+BANNER_S = 2.5
+PULSE_S = 0.35
+FLASH_S = 0.5
+GO_S = 0.8
+RTC_CONFIGURATION = {"iceServers": []}
 MEDIA_CONSTRAINTS = {"video": {"width": {"ideal": 1280}, "height": {"ideal": 720}, "aspectRatio": {"ideal": 16 / 9},
                                "frameRate": {"ideal": 30}},
                      "audio": False}
@@ -47,20 +37,19 @@ class PosevoProcessor(VideoProcessorBase):
         self.paused_s = 0.0
         self._pause_t0 = None
         self._times = deque(maxlen=30)
-        self._banner = None       # (text, severity, reason, until)
-        self._banner_t0 = 0.0     # when the current banner appeared (slide-in)
-        self._count_t = -1e9      # when the counter last went up (pulse)
-        self._flash_t = -1e9      # when the last clean rep was evaluated (frame flash)
-        self._go_t = -1e9         # when the countdown reached "Go" (auto start)
-        self.latency_ms = deque(maxlen=300)     # processing time per frame, recent (display)
-        self.live_ms = []         # processing time of every frame of the set (live, not paused): perf_log
+        self._banner = None
+        self._banner_t0 = 0.0
+        self._count_t = -1e9
+        self._flash_t = -1e9
+        self._go_t = -1e9
+        self.latency_ms = deque(maxlen=300)
+        self.live_ms = []
         self._logged = False
-        self.frame_errors = 0     # frames whose processing raised (logged; the stream keeps running)
+        self.frame_errors = 0
         self.log = get_logger()
         self.snapshot = {"phase": "check", "count": 0, "checks": {}, "hint": None, "fps": 0.0,
                          "check_state": {}, "rep_quality": [], "progress": 0.0}
 
-    # ----- controls (called from the Streamlit script thread)
 
     def set_paused(self, paused):
         with self.lock:
@@ -71,7 +60,6 @@ class PosevoProcessor(VideoProcessorBase):
             self.paused = paused
 
     def finish(self):
-        """Statistics of the set (decision 29: numbers only)."""
         with self.lock:
             duration = 0.0
             if self.started_at is not None:
@@ -81,7 +69,7 @@ class PosevoProcessor(VideoProcessorBase):
             live_ms = list(self.live_ms)
             log = s is not None and not self._logged
             self._logged = self._logged or log
-        if log:   # one row per set in outputs/perf_log.csv and outputs/live_diag.csv (numbers only)
+        if log:
             row = perf_row(self.exercise, live_ms, duration)
             append_perf(row)
             s["perf"] = row
@@ -90,7 +78,6 @@ class PosevoProcessor(VideoProcessorBase):
             append_diag(self.exercise, {**diag, "frame_errors": self.frame_errors})
         return s
 
-    # ----- per frame (webrtc worker thread)
 
     def _fps(self):
         now = time.monotonic()
@@ -104,9 +91,6 @@ class PosevoProcessor(VideoProcessorBase):
             self.player.say(text)
 
     def recv(self, frame):
-        """Safety net: an exception here used to stop streamlit-webrtc's worker thread SILENTLY (its logger
-        has only a NullHandler): the video froze and the counter stopped. Now it is logged with the full
-        traceback (terminal + outputs/posevo_errors.log) and the next frame is processed normally."""
         try:
             return self._process(frame)
         except Exception:
@@ -118,16 +102,16 @@ class PosevoProcessor(VideoProcessorBase):
 
     def _process(self, frame):
         t0 = time.perf_counter()
-        img = np.ascontiguousarray(frame.to_ndarray(format="bgr24")[:, ::-1])   # mirror, like a mirror
+        img = np.ascontiguousarray(frame.to_ndarray(format="bgr24")[:, ::-1])
         h, w = img.shape[:2]
         fps = self._fps()
         lm, n_people = self.pose.detect(img)
         with self.lock:
             eng = self.engine
             if eng.phase in ("check", "ready") and fps > 5:
-                eng.fps = fps     # hold time, countdown, filters and min rep time use the real camera rate
+                eng.fps = fps
             if self.start_requested and eng.phase == "ready":
-                eng.start()       # manual "Start workout": no countdown
+                eng.start()
             self.start_requested = False
             res = None
             n_before, q_before = eng.counter.count, len(eng.rep_quality)
@@ -135,16 +119,15 @@ class PosevoProcessor(VideoProcessorBase):
                 res = eng.update(lm, w, h, n_people)
             now = time.monotonic()
             if eng.phase == "live" and self.started_at is None:
-                self.started_at = now        # set started (countdown "Go" or manual start)
-            # drawing effects only: read the engine's results, never change them
+                self.started_at = now
             if eng.phase == "live" and eng.counter.count > n_before:
                 self._count_t = now
             if eng.phase == "live" and len(eng.rep_quality) > q_before and eng.rep_quality[-1] in ("good", "advice"):
-                self._flash_t = now       # clean rep (decision 35: no correction)
+                self._flash_t = now
             if res is not None:
                 for ev in res.events:
                     if ev.kind in ("countdown", "go"):
-                        self._speak(ev.text)          # "3", "2", "1", "Go" (same audio queue)
+                        self._speak(ev.text)
                         if ev.kind == "go":
                             self._go_t = now
                     elif ev.kind in ("correction", "incomplete"):

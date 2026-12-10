@@ -1,8 +1,3 @@
-"""Push-up analysis of one recorded side-view video, shared by 08_push_up_calibration.py and
-09_push_up_suspects.py: per-frame values, repetitions from the counter, and per-rep values with
-the frame where each value was reached (for visual checks).
-Per frame: hip_bend (body line, signed), shoulder_height (depth), elbow angle (lockout; the elbow
-landmark is reliable at the top, it only collapses at the bottom, decision 11)."""
 import numpy as np
 
 from exercise_config import EXERCISES
@@ -13,15 +8,13 @@ from signal_utils import check_angle, online_series, reference_lengths, smooth_a
 
 CFG = EXERCISES["push_up"]
 BODY = ("shoulder", "hip", "ankle")
-PRE_S = 0.5          # rep window starts this long before the signal goes below rep_down
-TOP_S = 0.2          # elbow at a top = max elbow angle within +-TOP_S of the top
-LOCKOUT_STREAK = 2   # "Straighten your arms" only after this many flagged tops in a row (decision 20)
-MIN_MEASURED = 0.5   # body-line values need >= 50% measured frames in the rep
+PRE_S = 0.5
+TOP_S = 0.2
+LOCKOUT_STREAK = 2
+MIN_MEASURED = 0.5
 
 
 def frame_values(frames, side, body_ref, arm_ref, elbow_ref, gate):
-    """Raw per-frame arrays (NaN = not measured): hip_bend, shoulder_height, elbow angle.
-    hip_bend only on plank frames (gate not False): dropping to the knees is not a pike (005 good)."""
     n = len(frames)
     bend, depth, elbow = np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)
     for i, f in enumerate(frames):
@@ -39,7 +32,6 @@ def frame_values(frames, side, body_ref, arm_ref, elbow_ref, gate):
 
 
 def _extreme(values, window, fn):
-    """(value, absolute frame) of nanmin/nanmax over values[window]; (nan, None) if all missing."""
     seg = values[window]
     if not np.any(~np.isnan(seg)):
         return np.nan, None
@@ -53,8 +45,6 @@ def _top_elbow(elbow, frame, fps):
 
 
 def analyse_video(path, version="online"):
-    """Returns dict: fps, frames, side, counter, series {bend, depth, elbow} (filtered, measured
-    frames only), reps [per-rep dict], incomplete [per incomplete top dict]."""
     fps, frames = load_landmarks(path)
     side = best_side(frames, CFG["joints"])
     gate = pose_gate(frames, CFG)
@@ -67,7 +57,6 @@ def analyse_video(path, version="online"):
         filt = lambda x: online_series(x, fps)  # noqa: E731
     else:
         filt = lambda x: smooth_angles(x, fps, clip=None)  # noqa: E731
-    # filtered values kept only where the frame was measured (CLAUDE.md decision 7)
     series = {k: np.where(np.isnan(raw), np.nan, filt(raw)) for k, raw in
               (("bend", bend), ("depth", depth), ("elbow", elbow))}
 
@@ -95,9 +84,6 @@ def analyse_video(path, version="online"):
 
 
 def lockout_alerts(flags, streak=LOCKOUT_STREAK):
-    """flags: per top, in time order, True if the arms were not straight at that top. Returns per
-    top whether the app says "Straighten your arms": only when this top AND the previous
-    streak-1 tops were all flagged (one bent-arm top alone is not enough; decision 20)."""
     alerts, run = [], 0
     for flag in flags:
         run = run + 1 if flag else 0

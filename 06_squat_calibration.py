@@ -1,13 +1,3 @@
-"""Step 6: squat thresholds from ALEX-GYM-1 lateral frames, TRAIN persons only (splits.json).
-Per rep: per-frame features (knee angle, hip angle, hip depth, hip back, trunk lean, heel lift),
-each replayed through OnlineAngleFilter (live) and smooth_angles (offline) at 30 fps; rep features
-are taken at measured samples only. For every trainer criterion the a-priori feature is
-thresholded to best separate failed from passed reps (balanced accuracy); final thresholds use the
-ONLINE version (CLAUDE.md decision 6).
-Run:  python 06_squat_calibration.py
-Outputs: outputs/squat_rep_features.csv, outputs/squat_thresholds.csv, outputs/squat_thresholds.json,
-         outputs/squat_auc_matrix.csv, outputs/squat_dt_sensitivity.csv, outputs/squat_calibration.png
-"""
 import json
 
 import numpy as np
@@ -26,20 +16,12 @@ from pose_utils import best_side
 from rep_features import MIN_MEASURED, squat_rep_features
 from signal_utils import check_angle, reference_lengths
 
-# The 16 frames of a rep are samples with no stated time step. DT = 0.15 s makes 16 frames
-# 2.4 s, about one squat; DT_SENSITIVITY checks how much the live-filter thresholds depend on it.
 DT = 0.15
 DT_SENSITIVITY = (0.10, 0.15, 0.25)
-# MIN_MEASURED (rep_features.py): a rep is used only if >= 8 of its 16 frames have a valid knee angle.
-# Rep features: rep_features.squat_rep_features, shared with the live engine (same code).
 KNEE = ("hip", "knee", "ankle")
 HIP = ("shoulder", "hip", "knee")
 CFG = EXERCISES["squat"]
 
-# criterion -> (xlsx column, feature, what the feature measures). Features were first chosen from
-# the biomechanics of each criterion; after the first run Ayed chose (CLAUDE.md decision 14):
-# knee_min for hips_below_knees (separation 0.96 vs 0.87 for depth_max), heel_range kept for
-# feet_flat, and "lower back neutral" kept as the mild cue "forward_trunk_lean".
 CRITERIA = {
     "hips_below_knees": ("Hips are lower than knees level (1 point) L", "knee_min",
                          "min knee angle (deg)"),
@@ -52,20 +34,15 @@ CRITERIA = {
     "hips_knees_together": ("Bend Hips and Knees Simultaniously (1) L", "sync_max",
                             "max |knee progress - hip progress| on the way down"),
 }
-N_BOOT = 1000  # bootstrap resamples of videos for the threshold confidence interval
-# strongest other feature per criterion in the AUC matrix (train), reported as an alternative
+N_BOOT = 1000
 ALTERNATIVES = {"hips_below_knees": "depth_max", "feet_flat": "back_at_bottom"}
-# criteria whose live threshold is moved to the upper end of the 95% CI to reduce false alerts
-# (weak proxy, decision 14)
 USE_CI_EDGE = {"forward_trunk_lean"}
-# Decision 34: checks with separation >= 0.7 use the specificity-first rule (calibration.pass_threshold)
 PASS_RULE = {"hips_below_knees", "hips_backwards", "feet_flat", "hips_knees_together"}
-MILD_MAX_FALSE = 20   # % of passed reps; a conservative mild cue above this also gets the pass rule
+MILD_MAX_FALSE = 20
 FEATURES = ["knee_min", "hip_min", "depth_max", "back_at_bottom", "trunk_max", "heel_range", "sync_max", "thigh_min"]
 
 
 def frame_series(frames, side, knee_ref, hip_ref, face):
-    """Per-frame raw features for one rep (NaN where the frame fails the checks)."""
     n = len(frames)
     s = {k: np.full(n, np.nan) for k in ("knee", "hip", "depth", "back", "trunk", "heel", "thigh")}
     for i, f in enumerate(frames):
@@ -74,7 +51,7 @@ def frame_series(frames, side, knee_ref, hip_ref, face):
             continue
         s["knee"][i] = knee
         s["depth"][i] = hip_depth(f, side, knee_ref[0])
-        s["thigh"][i] = thigh_angle(f, side)   # decision 35 (measured frames only: knee check passed)
+        s["thigh"][i] = thigh_angle(f, side)
         if face is not None:
             s["back"][i] = hip_back(f, side, knee_ref[0], face)
         heel = heel_lift(f, side)
@@ -116,8 +93,6 @@ def thresholds(df, version):
 
 
 def bootstrap_ci(df, feat, criterion, rng, n=N_BOOT):
-    """95% interval of the threshold when whole videos (not single reps) are resampled, because the
-    5 reps of one video are not independent."""
     videos = df["video"].unique()
     by_video = {v: df[df["video"] == v] for v in videos}
     thr = []
@@ -152,14 +127,10 @@ for c in USE_CI_EDGE:
     online.loc[c, "threshold"] = edge
     for k, v in evaluate_threshold(used[f"{o.feature}_online"], used[c] == 0, edge, o.fail_if).items():
         online.loc[c, k] = v
-# Decision 34 (specificity first): the threshold lets through PASS_PCT % of the trainer-PASSED train reps,
-# for every check with separation >= 0.7 (decision 24 still gives the AUC < 0.7 checks their conservative
-# CI end + advice). A conservative mild cue also gets this rule if it flags more than MILD_MAX_FALSE % of
-# passed reps. The previous threshold and CI are kept as *_previous for the comparison in the report.
 online["rule"] = ["conservative_ci_end" if c in USE_CI_EDGE else "balanced_accuracy" for c in online.index]
 for col in ("threshold", "ci_low", "ci_high", "sensitivity", "specificity", "balanced_accuracy"):
     online[f"{col}_previous"] = online[col]
-pass_rng = np.random.default_rng(34)       # separate generator: the previous CIs stay reproducible
+pass_rng = np.random.default_rng(34)
 for c, (_, feat, _) in CRITERIA.items():
     o = online.loc[c]
     x, passed = used[f"{feat}_online"], used[c] == 1
@@ -196,14 +167,12 @@ for c, feat in ALTERNATIVES.items():
           f"bal {r['balanced_accuracy']:.2f}")
 pd.DataFrame(alt_rows).to_csv(OUTPUT_DIR / "squat_thresholds_alternatives.csv", index=False)
 
-# AUC of every feature for every criterion (online), to show whether the a-priori choice is sensible
 auc_matrix = pd.DataFrame({c: {f: best_threshold(used[f"{f}_online"], used[c] == 0)["auc"] for f in FEATURES}
                            for c in CRITERIA}).round(2)
 auc_matrix.to_csv(OUTPUT_DIR / "squat_auc_matrix.csv")
 print("\nAUC matrix (online; 0.5 = no separation, far from 0.5 either way = separates)")
 print(auc_matrix.to_string())
 
-# sensitivity of the online thresholds to the assumed time step between frames
 sens_rows = []
 for dt in DT_SENSITIVITY:
     d = compute(train, frames_by_row, dt)
@@ -216,7 +185,6 @@ sens.to_csv(OUTPUT_DIR / "squat_dt_sensitivity.csv", index=False)
 print("\nOnline threshold vs assumed frame step")
 print(sens.pivot(index="criterion", columns="dt", values="threshold").round(2).to_string())
 
-# offline vs online on the rep features
 diff = {f: (used[f"{f}_online"] - used[f"{f}_offline"]).describe()[["mean", "std"]].round(2).to_dict()
         for f in FEATURES}
 print("\nOnline - offline per rep feature (mean, std)")
@@ -232,7 +200,6 @@ json.dump({"source": "ALEX-GYM-1 lateral, train persons (splits.json)", "filter"
            "online_minus_offline": diff},
           open(OUTPUT_DIR / "squat_thresholds.json", "w"), indent=1, default=float)
 
-# Figure: one panel per criterion, primary feature (online), passed vs failed reps + threshold
 PASS, FAIL, INK, MUTED = "#2a78d6", "#eb6834", "#2b2b2b", "#6b6b6b"
 rng = np.random.default_rng(0)
 fig, axes = plt.subplots(1, len(CRITERIA), figsize=(15, 4.2))

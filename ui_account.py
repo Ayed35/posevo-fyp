@@ -1,5 +1,3 @@
-"""Account screens (UI_SPEC 1, 6, 7): sign in / create account, forced password change, my progress, my account.
-All rules (hashing, policy, permissions) are in db.py; this file only draws forms and shows messages."""
 from collections import Counter
 from datetime import datetime
 
@@ -16,8 +14,6 @@ def _signed_in(user):
     st.session_state.page = "admin_users" if user.is_admin else "home"
     st.rerun()
 
-
-# ---------------------------------------------------------------- 1. sign in
 
 def page_signin():
     left, right = st.columns([1.3, 1], gap="large")
@@ -61,7 +57,7 @@ def page_signin():
                         st.error("The two passwords are different.")
                     else:
                         try:
-                            user = s.create_user(username, name, pw)        # role 'user' only
+                            user = s.create_user(username, name, pw)
                             _signed_in(s.authenticate(user.username, pw)[0])
                         except ValueError as e:
                             st.error(str(e))
@@ -72,7 +68,6 @@ def page_signin():
 
 
 def _first_admin_form():
-    """First start only: no admin exists yet, so the first account made here is the admin (trainer)."""
     st.markdown('<div class="pv-title" style="font-size:44px;margin-top:40px">First start</div>'
                 '<div class="pv-muted" style="margin-bottom:12px">Create the trainer (admin) account for this device.'
                 '</div>', unsafe_allow_html=True)
@@ -92,11 +87,7 @@ def _first_admin_form():
                     st.error(str(e))
 
 
-# ---------------------------------------------------------------- forced password change
-
 def password_form(user, key, forced=False, border=True):
-    # clear_on_submit: the three password fields are emptied after every submit. Without it the typed passwords
-    # stayed in the page (input value) after "Password updated" (found by tests/test_e2e_ui.py, 9 Dec 2026).
     with st.form(key, border=border, clear_on_submit=True):
         current = st.text_input("Temporary password" if forced else "Current password", type="password")
         new = st.text_input("New password", type="password")
@@ -126,10 +117,7 @@ def page_change_password(user):
             st.rerun()
 
 
-# ---------------------------------------------------------------- 6. progress
-
 def progress_view(actor, target):
-    """My progress (actor == target) or an admin viewing a user (numbers only)."""
     names = {"all": "All", **fm.EXERCISE_NAMES}
     choice = st.radio("Exercise", list(names), format_func=names.get, horizontal=True, label_visibility="collapsed",
                       key=f"prog-ex-{target.id}")
@@ -178,8 +166,6 @@ def page_progress(user):
     progress_view(user, user)
 
 
-# ---------------------------------------------------------------- 7. account
-
 def page_account(user):
     initials = "".join(w[0] for w in user.display_name.split()[:2]).upper() or "?"
     since = datetime.fromisoformat(user.created_at).strftime("%b %Y")
@@ -219,7 +205,6 @@ def page_account(user):
 
 
 def _data_actions(user):
-    """Download / delete buttons, grouped on the left."""
     row = st.container(horizontal=True, gap="small")
     row.download_button("Download my data (CSV)", store().export_csv(user), file_name=f"posevo_{user.username}.csv",
                        mime="text/csv")

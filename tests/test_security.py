@@ -1,6 +1,3 @@
-"""Security tests for accounts (decisions 27-30): passwords only as salted hashes, admins never see
-passwords, normal users cannot use admin pages or admin actions, lock-out, one-time reset passwords,
-only numbers stored per set.  Run:  pytest -v"""
 import sqlite3
 import sys
 from dataclasses import asdict, replace
@@ -21,12 +18,12 @@ SUMMARY = {"exercise": "squat", "reps": 10, "clean_reps": 7, "incomplete": 1, "d
 def store(tmp_path):
     s = Store(tmp_path / "test.db")
     yield s
-    fm.set_overrides({})          # messages back to the defaults for the other tests
+    fm.set_overrides({})
 
 
 @pytest.fixture
 def admin(store):
-    return store.create_user("trainer", "Trainer", ADMIN_PW, role="admin")      # first admin: allowed
+    return store.create_user("trainer", "Trainer", ADMIN_PW, role="admin")
 
 
 @pytest.fixture
@@ -39,12 +36,10 @@ def raw_rows(store):
         return c.execute("SELECT username, password_hash FROM users").fetchall()
 
 
-# ---------------------------------------------------------------- passwords
-
 def test_password_is_not_stored_as_text(store, admin, user):
     for username, h in raw_rows(store):
         pw = ADMIN_PW if username == "trainer" else USER_PW
-        assert pw not in h and h.startswith("$2b$") and len(h) == 60    # bcrypt hash
+        assert pw not in h and h.startswith("$2b$") and len(h) == 60
     db_bytes = Path(store.path).read_bytes()
     assert ADMIN_PW.encode() not in db_bytes and USER_PW.encode() not in db_bytes
 
@@ -53,7 +48,7 @@ def test_same_password_gives_different_hashes(store, admin):
     store.create_user("user1", "U1", "Same-pass-1")
     store.create_user("user2", "U2", "Same-pass-1")
     hashes = dict(raw_rows(store))
-    assert hashes["user1"] != hashes["user2"]                                  # salted
+    assert hashes["user1"] != hashes["user2"]
 
 
 def test_no_user_object_carries_a_password_or_hash(store, admin, user):
@@ -66,9 +61,9 @@ def test_no_user_object_carries_a_password_or_hash(store, admin, user):
 
 def test_sign_in_right_and_wrong(store, user):
     assert store.authenticate("ayed", USER_PW)[0].id == user.id
-    assert store.authenticate("AYED ", USER_PW)[0].id == user.id        # username not case sensitive
+    assert store.authenticate("AYED ", USER_PW)[0].id == user.id
     u, msg = store.authenticate("ayed", "wrong-pass-1")
-    assert u is None and msg == store.authenticate("nobody", "x")[1]     # does not reveal if the user exists
+    assert u is None and msg == store.authenticate("nobody", "x")[1]
 
 
 def test_lock_after_too_many_wrong_passwords(store, user):
@@ -86,12 +81,12 @@ def test_weak_passwords_rejected(store, pw):
 
 def test_reset_gives_one_time_password_that_must_be_changed(store, admin, user):
     temp = store.reset_password(admin, user.id)
-    assert store.authenticate("ayed", USER_PW)[0] is None                # old password no longer works
+    assert store.authenticate("ayed", USER_PW)[0] is None
     u, _ = store.authenticate("ayed", temp)
     assert u.must_change and can_open(u, "change_password") and not can_open(u, "home")
     u = store.change_password(u, temp, "Brand-new-pass-9")
     assert not u.must_change and can_open(u, "home")
-    assert store.authenticate("ayed", temp)[0] is None                   # one-time: gone after the change
+    assert store.authenticate("ayed", temp)[0] is None
     assert temp not in str(raw_rows(store))
 
 
@@ -99,8 +94,6 @@ def test_change_password_needs_the_current_one(store, user):
     with pytest.raises(ValueError):
         store.change_password(user, "wrong-pass-1", "Brand-new-pass-9")
 
-
-# ---------------------------------------------------------------- roles
 
 @pytest.mark.parametrize("page", sorted(ADMIN_PAGES))
 def test_normal_user_cannot_open_admin_pages(user, page):
@@ -129,7 +122,6 @@ def test_normal_user_cannot_call_admin_actions(store, admin, user):
 
 
 def test_forged_admin_object_is_checked_against_the_database(store, user):
-    """A user object edited in memory to say 'admin' is not trusted: the role is read again from the DB."""
     fake = replace(user, role="admin")
     with pytest.raises(PermissionError):
         store.list_users(fake)
@@ -154,10 +146,8 @@ def test_admin_cannot_remove_themselves(store, admin):
     with pytest.raises(ValueError):
         store.set_active(admin, admin.id, False)
     with pytest.raises(ValueError):
-        store.delete_own_account(admin, ADMIN_PW)            # the only admin
+        store.delete_own_account(admin, ADMIN_PW)
 
-
-# ---------------------------------------------------------------- data stored
 
 def test_only_numbers_stored_per_set(store, user):
     store.save_set(user, SUMMARY)
@@ -184,7 +174,7 @@ def test_export_delete_history_and_delete_account(store, admin, user):
 def test_admin_message_edit_and_validation(store, admin):
     store.set_message(admin, "squat", "hips_below_knees", "Sit a bit deeper")
     assert fm.CORRECTIONS["squat"]["hips_below_knees"] == ("Sit a bit deeper", "advice")
-    store.set_message(admin, "squat", "hips_below_knees", "Go lower")           # back to the default
+    store.set_message(admin, "squat", "hips_below_knees", "Go lower")
     assert store.message_overrides() == {}
     for bad in ("", "x" * 70, "one two three four five six seven eight nine", "Baja más"):
         with pytest.raises(ValueError):
@@ -199,10 +189,9 @@ def test_exercise_settings(store, admin):
 
 
 def test_tip_reps_saved_exported_and_old_database_migrated(tmp_path):
-    """Decision 35: tip_reps column; a database made before it gets the column (old sets: 0)."""
     import sqlite3 as sq
     path = tmp_path / "old.db"
-    with sq.connect(path) as c:      # sets table as it was before decision 35
+    with sq.connect(path) as c:
         c.execute("CREATE TABLE sets (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, exercise TEXT NOT NULL, "
                   "started_at TEXT NOT NULL, reps INTEGER NOT NULL, clean_reps INTEGER NOT NULL, "
                   "incomplete INTEGER NOT NULL, duration_s REAL NOT NULL)")
@@ -217,8 +206,6 @@ def test_tip_reps_saved_exported_and_old_database_migrated(tmp_path):
 
 
 def test_temporary_password_has_no_look_alike_characters():
-    """9 Dec 2026 (Ayed typed a one-time password wrong): no O/o/0 and no I/l/1, letters and digits only,
-    12 characters, always accepted by the password policy."""
     from db import TEMP_LENGTH, check_password_policy, temporary_password
     seen = set()
     for _ in range(2000):
@@ -227,4 +214,4 @@ def test_temporary_password_has_no_look_alike_characters():
         assert not set(p) & set("Oo0Il1"), p
         check_password_policy(p)
         seen.add(p)
-    assert len(seen) == 2000                  # random, no repeats
+    assert len(seen) == 2000

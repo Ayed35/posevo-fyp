@@ -1,7 +1,3 @@
-"""Tests for live_engine.py: thresholds, body check, counting and error events.
-Synthetic side-view skeletons for the unit cases; recorded TRAIN landmarks (Mendeley, deadlift) replayed
-through the engine for the comparison with 07_rep_counter_test.py and the calibration scripts
-(skipped when the landmark cache is missing).  Run:  pytest -v"""
 import json
 import math
 import sys
@@ -23,13 +19,9 @@ W, H, FPS = 1280, 720, 30
 CACHE = OUTPUT_DIR / "landmark_cache"
 
 
-# ---------------------------------------------------------------- synthetic skeleton
-
 def side_frame(knee=175, lean=5, heel_lift=0.0, x0=640, ground=650, bone=150, vis_far=0.3):
-    """Side view, person facing image-right, knee angle `knee` (deg), trunk lean from vertical `lean`.
-    Near side 'l' fully visible, far side 'r' 4 px behind with low visibility."""
     bend = math.radians(180 - knee)
-    s_, t_ = 0.25 * bend, 0.75 * bend          # shin tilts forward, thigh back: the hips sit back
+    s_, t_ = 0.25 * bend, 0.75 * bend
     ankle = (x0, ground)
     k = (ankle[0] + bone * math.sin(s_), ankle[1] - bone * math.cos(s_))
     hip = (k[0] - bone * math.sin(t_), k[1] - bone * math.cos(t_))
@@ -54,7 +46,6 @@ def squat_frames(knees, **kw):
 
 
 def wave(n_reps, low, high=175, period_s=2.4, fps=FPS, pause_s=0.5):
-    """Knee angle over n_reps squats, with a short standing pause before each rep."""
     one = list(high - (high - low) * (1 - np.cos(2 * np.pi * np.arange(int(period_s * fps)) / (period_s * fps))) / 2)
     return ([high] * int(pause_s * fps) + one) * n_reps + [high] * int(fps)
 
@@ -76,8 +67,6 @@ def run(eng, frames):
     return events
 
 
-# ---------------------------------------------------------------- thresholds
-
 def test_thresholds_are_the_final_online_values():
     data = json.loads((OUTPUT_DIR / "squat_thresholds.json").read_text())["criteria"]
     thr = load_thresholds("squat")
@@ -87,12 +76,9 @@ def test_thresholds_are_the_final_online_values():
 
 
 def test_sensitivity_moves_threshold_inside_the_ci():
-    """Decision 30: gentle = CI end with fewer alerts, strict = the other end."""
     d = json.loads((OUTPUT_DIR / "squat_thresholds.json").read_text())["criteria"]["hips_below_knees"]
-    # fail if ABOVE: fewer alerts = higher threshold
     assert load_thresholds("squat", "gentle")["hips_below_knees"][0] == d["ci_high"]
     assert load_thresholds("squat", "strict")["hips_below_knees"][0] == d["ci_low"]
-    # a conservative threshold already sits at the gentle end (decision 24)
     assert load_thresholds("squat", "gentle")["forward_trunk_lean"] == load_thresholds("squat")["forward_trunk_lean"]
     with pytest.raises(ValueError):
         load_thresholds("squat", "extreme")
@@ -102,8 +88,6 @@ def test_fails_direction_and_missing_value():
     assert fails(70, (65, "above")) and not fails(60, (65, "above"))
     assert fails(0.3, (0.36, "below")) and not fails(np.nan, (0.36, "below")) and not fails(None, (1, "above"))
 
-
-# ---------------------------------------------------------------- body check
 
 def test_body_check_passes_for_standing_side_view():
     items = body_check("squat", side_frame(), W, H)
@@ -116,10 +100,10 @@ def test_body_check_passes_for_standing_side_view():
 def test_body_check_fails(case, item):
     f, n = side_frame(), 1
     if case == "outside":
-        f = side_frame(ground=H + 40)          # feet below the image
+        f = side_frame(ground=H + 40)
     elif case == "two_people":
         n = 2
-    elif case == "facing":                     # shoulders far apart = facing the camera
+    elif case == "facing":
         f["r_shoulder"] = (f["l_shoulder"][0] + 150, f["l_shoulder"][1], 0.9)
     elif case == "bent":
         f = side_frame(knee=100)
@@ -135,14 +119,13 @@ def test_check_needs_hold_time_then_ready_and_start():
     for _ in range(int(CHECK_HOLD_S * FPS) - 2):
         res = eng.update(side_frame(), W, H)
     assert res.phase == "check" and not res.checks["measuring"]
-    eng.update(None, W, H)                     # one bad frame restarts the hold
+    eng.update(None, W, H)
     for _ in range(int(CHECK_HOLD_S * FPS) - 2):
         res = eng.update(side_frame(), W, H)
     assert res.phase == "check"
     for _ in range(3):
         res = eng.update(side_frame(), W, H)
     assert res.phase == "ready" and res.checks["measuring"] and res.hint == fm.SETUP["countdown"]
-    # reference bone lengths measured during the check (decision 9)
     thigh, shin = eng.an.refs[("hip", "knee", "ankle")]
     assert abs(thigh - 150) < 1 and abs(shin - 150) < 1
 
@@ -154,7 +137,6 @@ def test_check_hint_tells_what_to_fix():
 
 
 def front_frame(arm_up=0.0):
-    """Front view, arms by the shoulders (elbows bent) for the shoulder press."""
     f = {}
     for side, dx in (("l", 1), ("r", -1)):
         sh, hip = (640 + dx * 90, 250), (640 + dx * 60, 450)
@@ -175,10 +157,8 @@ def test_shoulder_press_check_measures_both_arms():
 
 
 def test_push_up_check_needs_the_plank():
-    assert body_check("push_up", side_frame(), W, H)["start_pose"] is False   # standing
+    assert body_check("push_up", side_frame(), W, H)["start_pose"] is False
 
-
-# ---------------------------------------------------------------- synthetic counting and errors
 
 def test_deep_squats_counted_and_clean():
     eng = ready_engine()
@@ -194,13 +174,12 @@ def test_shallow_counted_squats_get_go_lower():
     assert all("hips_below_knees" in failed for failed in eng.rep_failed)
     lower = [e for e in events if e.criterion == "hips_below_knees"]
     assert len(lower) == 3 and lower[0].text == fm.correction("squat", "hips_below_knees")
-    s = eng.summary()        # "Go lower" is advice: the reps stay clean, with tips (decision 35)
+    s = eng.summary()
     assert s["corrections"]["hips_below_knees"] == 3 and s["clean_reps"] == 3 and s["tip_reps"] == 3
     assert s["correction_reps"] == 0
 
 
 def test_too_shallow_movement_is_reported_not_counted():
-    """incomplete_bottom: never below rep_down -> 'Go lower' (feedback_messages.INCOMPLETE)."""
     eng = ready_engine()
     events = run(eng, squat_frames(wave(3, low=140)))
     assert eng.counter.count == 0 and eng.incomplete_count >= 2
@@ -208,8 +187,6 @@ def test_too_shallow_movement_is_reported_not_counted():
 
 
 def test_heel_lift_flagged_at_rep_end():
-    """Squat checks run at the rep end on 16 resampled frames (ALEX method): heels up at the bottom ->
-    'Keep your heels down' for that rep."""
     eng = ready_engine()
     knees = wave(1, low=60)
     bottom = int(np.argmin(knees))
@@ -220,7 +197,6 @@ def test_heel_lift_flagged_at_rep_end():
 
 
 def test_heel_lift_dense_mode_fired_during_the_rep():
-    """sparse=False (first version, kept for the comparison): the running check fired before the rep ended."""
     eng = LiveEngine("squat", FPS, sparse=False)
     eng.use_offline_references([side_frame()])
     knees = wave(1, low=60)
@@ -267,8 +243,6 @@ def test_summary_has_only_statistics():
 
 
 def lunge_frame(front_knee, x0=640, ground=650, bone=150):
-    """Side view lunge facing image-right: front leg 'l' bends to front_knee, back leg 'r' bends
-    a little less with the thigh near vertical, so its knee is the lower one (features.lunge_legs)."""
     bend = math.radians(180 - front_knee)
     ankle = (x0 + 100, ground)
     k = (ankle[0] + bone * math.sin(bend / 2), ankle[1] - bone * math.cos(bend / 2))
@@ -289,7 +263,6 @@ def lunge_frame(front_knee, x0=640, ground=650, bone=150):
 
 
 def test_lunge_counter_uses_front_knee():
-    """Decision 33: lunge counted on the front knee, rep_down 130 / rep_up 150."""
     assert EXERCISES["lunge"]["rep_down"] == 130 and EXERCISES["lunge"]["rep_up"] == 150
     eng = LiveEngine("lunge", FPS)
     eng.use_offline_references([lunge_frame(170), lunge_frame(90)])
@@ -298,8 +271,6 @@ def test_lunge_counter_uses_front_knee():
     assert all("front_knee_90" in failed for failed in eng.rep_failed)
     assert events and all(e.text in [t for t, _ in fm.CORRECTIONS["lunge"].values()] + [fm.GOOD_REP] for e in events)
 
-
-# ---------------------------------------------------------------- replay of recorded TRAIN videos
 
 def _cached(name):
     return any(CACHE.glob(f"*{Path(name).stem}*"))
@@ -326,7 +297,6 @@ def test_replay_counts_equal_07(row):
      {"incomplete_lockout": "lockout_worse_arm", "not_low_enough": "depth_worse_arm", "asymmetry": "asymmetry_max"},
      "front")])
 def test_replay_rep_errors_equal_calibration(exercise, csv, feats, view):
-    """Per-rep errors of the live engine = the calibration features compared with the final thresholds."""
     from pose_utils import load_landmarks
     df = pd.read_csv(OUTPUT_DIR / csv).dropna(subset=["rep"])
     thr = load_thresholds(exercise)
@@ -364,7 +334,6 @@ def test_replay_deadlift_ordered_rule_matches_calibration():
 
 
 def test_replay_push_up_021_bad_says_straighten_your_arms():
-    """Decision 17: arms never straight, no rep counted -> 'Straighten your arms' (after 2 tops, decision 20)."""
     name = "subject_021_push_up_bad_side.mp4"
     if not _cached(name):
         pytest.skip("landmark cache missing")
@@ -375,10 +344,7 @@ def test_replay_push_up_021_bad_says_straighten_your_arms():
     assert eng.counter.count == 0 and len(alerts) >= 10
 
 
-# ---------------------------------------------------------------- domain shift: 16 samples per rep
-
 def _jitter_rep(fps, seed):
-    """One squat with 1.5 px landmark jitter at this frame rate: (sparse heel_range, dense heel_range)."""
     rng = np.random.default_rng(seed)
     frames = [{n: (x + rng.normal(0, 1.5), y + rng.normal(0, 1.5), v) for n, (x, y, v) in side_frame(k).items()}
               for k in wave(1, low=60, fps=fps)]
@@ -391,12 +357,10 @@ def _jitter_rep(fps, seed):
 
 
 def test_sparse_rep_features_do_not_grow_with_frames_per_rep():
-    """REPORT_NOTES 2026-11-18: a range over every frame grows with the number of frames (jitter); the
-    16-sample features, like the ALEX calibration, stay the same at 15 and 90 fps."""
     low = np.mean([_jitter_rep(15, s) for s in range(20)], axis=0)
     high = np.mean([_jitter_rep(90, s) for s in range(20)], axis=0)
-    assert high[1] - low[1] > 0.8              # dense: grows
-    assert abs(high[0] - low[0]) < 0.5         # sparse: stable
+    assert high[1] - low[1] > 0.8
+    assert abs(high[0] - low[0]) < 0.5
 
 
 def test_resample_rep_takes_16_evenly_spaced_frames_with_both_ends():
@@ -416,7 +380,6 @@ def test_calibration_and_live_engine_use_the_same_rep_feature_code():
 
 
 def test_clean_rep_definition_advice_does_not_break_clean():
-    """Decision 35: clean = no correction (warning); advice-only reps are clean 'with tips'."""
     eng = LiveEngine("squat", FPS)
     eng.rep_quality = ["good", "advice", "warning", "advice", "good"]
     eng.counter.count = 5

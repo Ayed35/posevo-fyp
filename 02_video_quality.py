@@ -1,9 +1,3 @@
-"""Step 2: per-video quality metric = % frames with a valid joint angle (visibility, geometric and
-range checks), over every Mendeley video used by the system, plus the share of each rejection
-reason per exercise. Files with a byte-identical copy (md5) are skipped.
-Run:  python 02_video_quality.py
-Outputs: outputs/video_quality.csv, outputs/rejection_reasons.csv, outputs/video_quality_hist.png
-"""
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -22,7 +16,7 @@ REASONS = ["ok", "no_person", "low_visibility", "bone_length", "vertical_order",
 rows = []
 for exercise, cfg in EXERCISES.items():
     view, joints = cfg["view"], cfg["joints"]
-    duplicated = excluded_files(exercise)  # md5 duplicates, all views and labels (exclusions.py)
+    duplicated = excluded_files(exercise)
 
     for quality in ("good", "bad"):
         for path in sorted((MENDELEY_DIR / exercise / quality / view).glob("*.mp4")):
@@ -31,13 +25,12 @@ for exercise, cfg in EXERCISES.items():
                 continue
             fps, frames = load_landmarks(path)
             if view == "front":
-                # both arms, assigned by image x (decision 12); a frame is valid if at least one arm is
                 frames = relabel_by_x(frames)
                 series = [angle_series(frames, s, joints, cfg["lowest"], cfg["bone_tol"]) for s in ("il", "ir")]
                 raw = np.fmax(series[0][0], series[1][0])
                 valid = np.fmax(series[0][1], series[1][1])
                 both = ~np.isnan(series[0][1]) & ~np.isnan(series[1][1])
-                reasons = np.concatenate([series[0][2], series[1][2]])  # reasons counted per arm
+                reasons = np.concatenate([series[0][2], series[1][2]])
                 side = "both"
             else:
                 side = best_side(frames, joints)
@@ -55,7 +48,6 @@ for exercise, cfg in EXERCISES.items():
 df = pd.DataFrame(rows)
 df.to_csv(OUTPUT_DIR / "video_quality.csv", index=False)
 
-# share of all frames per rejection reason, per exercise
 counts = df.groupby("exercise")[[f"n_{r}" for r in REASONS]].sum()
 reasons_pct = (100 * counts.div(counts.sum(axis=1), axis=0)).round(1)
 reasons_pct.columns = [f"{r}_%" for r in REASONS]
