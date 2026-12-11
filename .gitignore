@@ -36,3 +36,8 @@ dataset/
 # Local tool settings
 .claude/settings.local.json
 .impeccable/config.local.json
+
+# Local only (not on GitHub): notes, docs and design mock-ups
+*.md
+design/
+report/
