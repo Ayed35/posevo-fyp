@@ -41,3 +41,6 @@ dataset/
 *.md
 design/
 report/
+
+# Keep the README on GitHub
+!README.md
