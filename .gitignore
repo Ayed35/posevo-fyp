@@ -6,8 +6,6 @@ __pycache__/
 .env
 .env.*
 
-# Model file (downloaded, see PROJECT_BACKUP section 9)
-*.task
 
 # Caches (rebuilt automatically)
 outputs/landmark_cache/
@@ -44,3 +42,14 @@ report/
 
 # Keep the README on GitHub
 !README.md
+
+# Intermediate analysis results stay local; only the files the tests and scripts read are tracked
+outputs/*.csv
+!outputs/squat_rep_features.csv
+!outputs/push_up_rep_features.csv
+!outputs/lunge_rep_features.csv
+!outputs/deadlift_rep_features.csv
+!outputs/shoulder_rep_features.csv
+!outputs/rep_count_results.csv
+!outputs/video_quality.csv
+!outputs/perf_log.csv

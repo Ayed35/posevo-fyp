@@ -1,4 +1,0 @@
-error,feature,fail_if,definition,threshold_online,threshold_offline,ci_low,ci_high,percentile_threshold,conservative,flagged_good_pct,flagged_bad_pct,separation,n_good,n_bad
-incomplete_lockout,lockout_worse_arm,below,arms not fully straight overhead,139.40900095371728,143.9550856756519,136.986561777216,147.3546034675469,139.40900095371728,False,5.2,27.3,0.7310385835095137,172,176
-not_low_enough,depth_worse_arm,above,dumbbells not lowered to about shoulder level,87.6746799604186,80.58217242255186,73.39287341763459,87.6746799604186,81.53062011990968,True,1.7,5.7,0.5178713002114165,172,176
-asymmetry,asymmetry_max,above,one arm higher than the other,0.3079428742962303,0.1814532918311977,0.21748709883937523,0.3079428742962303,0.25282884823707374,True,2.3,4.0,0.5308866279069768,172,176
